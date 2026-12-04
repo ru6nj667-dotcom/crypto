@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大阪旅行行程</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 朋友間共用的旅行手帳，輕鬆、清楚、手機一手可操作
+   IDEA: 日本車站的時刻表看板＋鳥居朱紅
+   PICTURE: 當天的行程表本身：大字時間懸掛在左，站與站之間是「怎麼去」的連接線
+   COLOUR and TYPE: 朱紅 #c8321f 主色、白底黑字、靛藍 #24338a 做路線連結；Noto Sans TC
+   LAYOUT: 頂部朱紅帶（航班）→ 日期標籤橫向滑動 → 當天時刻表 → 底部固定「新增」 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#18181b,#ececee);--mute:light-dark(#6b6b72,#9a9aa3);--line:light-dark(#e6e4e0,#2a2a2f);--soft:light-dark(#f5f3ef,#1c1c20);--red:light-dark(#c8321f,#d9503c);--band:light-dark(#c8321f,#7d2014);--blue:light-dark(#24338a,#8fa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{background:var(--band);color:#fff;padding:22px max(5vw,16px) 18px}
+.top h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:900;text-wrap:balance}
+.top .sub{opacity:.85;margin-top:4px}
+.flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:16px}
+.fl{background:rgba(255,255,255,.12);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center}
+.fl b{font-size:22px;white-space:nowrap}.fl small{display:block;opacity:.85}
+.editsheet{display:none;align-items:center;justify-content:center;margin-top:14px;min-height:48px;border-radius:12px;background:#fff;color:#b02a17;font-weight:900;font-size:17px;text-decoration:none;padding:8px 14px;text-align:center}
+.hotel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:15px}
+.hotel button{background:#fff;color:var(--band);border:0;border-radius:999px;padding:6px 14px;font-weight:700;min-height:36px}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);scroll-snap-type:x mandatory}
+.tabs button{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:6px 12px;min-width:64px;min-height:52px;text-align:center;line-height:1.2}
+.tabs button span{display:block;font-size:13px;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button[aria-selected=true] span{color:inherit;opacity:.75}
+main{max-width:760px;margin:0 auto;padding:16px max(4vw,14px)}
+.dayh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:6px 0 12px}
+.dayh h2{margin:0;font-size:24px}
+.note{color:var(--mute);font-size:14px}
+.status{background:var(--soft);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px}
+.t{font-size:22px;font-weight:900;text-align:right;white-space:nowrap;padding-top:10px;font-variant-numeric:tabular-nums}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);width:100%;text-align:left}
+.card.flight{border-color:var(--red);border-width:2px}
+.card h3{margin:0;font-size:17px;line-height:1.35}
+.place{color:var(--mute);font-size:14px;margin-top:2px}
+.chip{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;background:var(--soft);color:var(--mute);margin-left:6px;vertical-align:2px;white-space:nowrap}
+.flight .chip{background:var(--red);color:#fff}
+.more{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.open .more{display:block}
+.more p{margin:0 0 10px;white-space:pre-wrap;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);text-decoration:none;color:var(--ink);font-size:15px;font-weight:500}
+.btn.go{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.red{color:var(--red)}
+.btn svg{width:18px;height:18px;flex:none}
+.link{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;margin:2px 0}
+.link .rail{justify-self:end;width:2px;background:repeating-linear-gradient(var(--line) 0 6px,transparent 6px 10px);margin-right:20px}
+.link svg{width:20px;height:20px;flex:none}
+.link .go-col{padding:4px 0 10px}
+.link .tk{margin-top:2px}
+.link a{display:inline-flex;align-items:center;gap:6px;color:var(--blue);font-size:14px;font-weight:500;text-decoration:none;padding:10px 0;min-height:44px}
+.by{font-size:12px;color:var(--mute);margin-top:8px}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.fab{position:fixed;right:max(16px,4vw);bottom:max(16px,env(safe-area-inset-bottom));background:var(--red);color:#fff;border:0;border-radius:999px;padding:12px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:10}
+.fab[disabled]{opacity:.5}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.dlg.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.dlg{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0 0 12px;font-size:20px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);min-height:44px}
+textarea{min-height:80px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet .acts{margin-top:16px;justify-content:flex-end}
+.hint{font-size:12px;color:var(--mute);margin-top:4px}
+.tk{margin-top:8px;background:light-dark(#fff6e5,#2a2213);border:1px dashed light-dark(#d9a441,#8a6a2a);border-radius:10px;padding:8px 10px;font-size:14px;white-space:pre-wrap;line-height:1.5}
+.tk b{display:block;font-size:12px;color:light-dark(#8a5a00,#e0b866);font-weight:700;margin-bottom:2px}
+.charter{background:light-dark(#eef1ff,#1a1e33);border:1px solid light-dark(#c9d0ff,#2f3762);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.charter strong{font-size:17px}
+.guide{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;background:var(--soft)}
+.guide summary{padding:12px 14px;font-weight:700;cursor:pointer;min-height:44px}
+.guide div{padding:0 14px 12px;font-size:16px;line-height:1.6}.guide p{margin:10px 0 4px}.guide ul{margin:6px 0;padding-left:20px}.guide li{margin-bottom:4px}
+.drv{position:fixed;inset:0;background:#fff;color:#111;z-index:30;display:none;overflow:auto;padding:16px max(5vw,16px) 40px}
+.drv.on{display:block}
+.drv .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.drv .bar .btn{background:#111;color:#fff;border-color:#111}
+.drv h2{margin:0 0 6px;font-size:22px}
+.drv .hello{font-size:18px;margin:0 0 16px;line-height:1.5}
+.drv ol{list-style:none;margin:0;padding:0}
+.drv li{border-top:2px solid #eee;padding:14px 0}
+.drv .tm{font-size:24px;color:#c8321f;font-weight:900}
+.drv .big{font-size:clamp(24px,6.5vw,34px);font-weight:900;line-height:1.3;white-space:pre-wrap}
+.drv .zh{font-size:14px;color:#666;margin-top:4px}
+
+/* 長輩友善：大字、一站一框 */
+body{font-size:18px;background:light-dark(#eef1f5,#111318)}
+:root{--card:light-dark(#ffffff,#1b1e24)}
+.stop{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--mc,#8a8a93);border-radius:16px;padding:14px 16px 16px;box-shadow:0 2px 10px light-dark(rgba(20,30,50,.08),rgba(0,0,0,.4))}
+.m-transit{--mc:#2457c5}.m-walking{--mc:#1f8a4c}.m-charter{--mc:#7a3fc0}.m-flight{--mc:var(--red)}.m-driving{--mc:#b06a00}.m-none{--mc:#8a8a93}
+.sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.num{background:var(--mc,#8a8a93);color:#fff;font-weight:700;font-size:15px;border-radius:999px;padding:3px 12px;white-space:nowrap}
+.sh .tm{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.sh .chip{margin-left:auto;font-size:14px;padding:3px 12px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.stop h3{margin:10px 0 2px;font-size:22px;line-height:1.35}
+.stop .place{font-size:16px;margin-top:2px}
+.how{margin-top:12px;border:2px solid var(--mc,#8a8a93);border-radius:12px;padding:12px;background:light-dark(#f7f9fd,#151922)}
+.how-h{font-weight:900;font-size:17px;color:var(--mc);margin-bottom:6px}
+.m-transit .how-h{color:light-dark(#2457c5,#8fa8ff)}.m-walking .how-h{color:light-dark(#1f8a4c,#6fd39a)}.m-charter .how-h{color:light-dark(#7a3fc0,#c7a2ff)}
+.from{display:flex;gap:8px;align-items:flex-start;font-size:17px;margin-bottom:8px}
+.from svg{width:22px;height:22px;flex:none;margin-top:3px;color:var(--mc)}
+.tkt{background:light-dark(#fff7e0,#2a2213);border:1px dashed light-dark(#c9961f,#8a6a2a);border-radius:10px;padding:10px 12px;font-size:17px;line-height:1.6;white-space:pre-wrap}
+.tkt-h{font-size:14px;font-weight:900;color:light-dark(#8a5a00,#e0b866);margin-bottom:2px}
+.btn.go{background:light-dark(#24338a,#3354d1);border-color:light-dark(#24338a,#3354d1);color:#fff}
+.btn.wide{width:100%;margin-top:10px;font-size:17px;font-weight:700}
+.nt{margin-top:12px;font-size:16px;white-space:pre-wrap;line-height:1.6}
+.nt b{display:inline-block;background:var(--soft);border-radius:6px;padding:0 8px;margin-right:8px;font-size:14px}
+.stop .acts{margin-top:12px}
+.btn.sm{min-height:44px;font-size:14px;color:var(--mute)}
+.arrow{text-align:center;color:var(--mute);font-size:14px;line-height:1;padding:8px 0}
+.dayh h2{font-size:26px}
+.tabs button{font-size:18px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tx{border-collapse:collapse;width:100%;min-width:640px;font-size:15px;margin:6px 0}
+.tx th,.tx td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.tx th{background:light-dark(#24338a,#2a3a8f);color:#fff;font-size:14px}
+.tx td:first-child{font-weight:700;white-space:nowrap}
+.steps{margin:6px 0;padding-left:22px}.steps li{margin-bottom:6px}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.qb{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:17px;font-weight:700}
+.qb.sos{grid-column:1/-1;background:#c8321f;color:#fff;border-color:#c8321f;font-size:19px}
+@media(min-width:600px){.quick{grid-template-columns:repeat(5,minmax(0,1fr))}.qb.sos{grid-column:auto}}
+.chk{list-style:none;padding:0;margin:6px 0}.chk li{border-bottom:1px solid var(--line)}
+.chk label{display:flex;gap:12px;align-items:center;min-height:48px;font-size:17px;cursor:pointer}
+.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:#1f8a4c}
+.chk input:checked+*{opacity:.5}
+.sosv h2{font-size:20px;margin:6px 0 10px}
+.sosv .big{font-size:clamp(24px,6.5vw,32px);font-weight:900;line-height:1.4;margin:0 0 12px}
+.sosv .hotelj{background:#fff3c4;border:3px solid #c8321f;border-radius:14px;padding:14px;text-align:center}
+.sosv .zh{display:block;font-size:15px;color:#555}
+.tel{list-style:none;padding:0;margin:0}.tel li{border-top:2px solid #eee;padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.tel b{font-size:18px}.tel .zh{grid-column:1}.tel a{grid-row:1/span 2;grid-column:2;font-size:22px;font-weight:900;color:#c8321f;text-decoration:none;white-space:nowrap}
+.stop.now{outline:4px solid #f2b705;outline-offset:2px}
+.nowtag{background:#f2b705;color:#111;font-weight:900;font-size:14px;border-radius:999px;padding:3px 10px}
+.top{position:relative}
+.menu{position:absolute;top:14px;right:max(4vw,12px);width:52px;height:52px;border-radius:14px;border:0;background:rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.menu span{display:block;width:26px;height:3px;border-radius:2px;background:#fff}
+.top h1{padding-right:64px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:25;display:none}.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(86vw,360px);background:var(--bg);color:var(--ink);z-index:26;transform:translateX(105%);transition:transform .25s;padding:16px;overflow:auto;box-shadow:-6px 0 24px rgba(0,0,0,.3)}
+.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:900;margin-bottom:12px}
+.di{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;font-size:19px;font-weight:900;min-height:64px}
+.di small{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:2px}
+.di.sos{background:#c8321f;color:#fff;border-color:#c8321f}.di.sos small{color:#ffe1dc}
+.pnl{background:var(--bg);color:var(--ink)}
+.pnl .bar{position:sticky;top:-16px;background:var(--bg);padding:8px 0;z-index:1;font-size:20px}
+.pnl li{border:0;padding:0;margin-bottom:8px}.pnl .chk li{border-bottom:1px solid var(--line);margin:0}
+.pnl .bar .btn,.drawer .btn{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pnl .guide{border:0;background:transparent}.pnl .guide summary{display:none}.pnl .guide div{padding:0}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button type="button" class="menu" id="menuBtn" aria-label="選單"><span></span><span></span><span></span></button>
+  <h1>大阪＋京都＋伊根 7天6夜</h1>
+  <div class="sub">2026 年 12 月 19 日（六）– 12 月 25 日（五）・7–8 人</div>
+  <div class="flights">
+    <div class="fl"><b>15:25</b><div>去程 CI176 高雄 KHH → 關西 KIX T1<small>12/19 抵達 19:10（日本時間）</small></div></div>
+    <div class="fl"><b>20:10</b><div>回程 CI177 關西 KIX T1 → 高雄 KHH<small>12/25 抵達 22:45（台灣時間）</small></div></div>
+  </div>
+  <a hidden class="editsheet" id="editSheet" href="https://docs.google.com/spreadsheets/d/1woNpm12FaIvTQLiYdrzPpE4TYu2TsKzj1xdzwks5VcU/edit" target="_blank" rel="noopener">要修改行程？點這裡打開共用試算表</a>
+  <div class="hotel">住宿：<strong id="hotelName">—</strong><button id="hotelBtn" type="button">修改飯店</button></div>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main>
+  <div id="store" hidden>
+  <details class="guide" id="g-book">
+    <summary>預約清單（訂好就打勾）</summary>
+    <div><ul class="chk" data-key="book">
+      <li><label><input type="checkbox">USJ 門票（12/22，官網買指定日期）</label></li>
+      <li><label><input type="checkbox">和服體驗（12/21 12:00，要先預約）</label></li>
+      <li><label><input type="checkbox">伊根包車（12/24 07:30，7–8 人大台車、要有雪胎）</label></li>
+      <li><label><input type="checkbox">A5 和牛燒肉吃到飽（12/20 18:30，店家待定）</label></li>
+      <li><label><input type="checkbox">壽喜燒 TSUKADA（12/23 12:00，已訂 4 位）</label></li>
+    </ul><p class="note">打勾只會記在你自己的手機上。伊根遊覽船、天橋立纜車都是現場買票，不用預約。</p></div>
+  </details>
+  <details class="guide" id="g-pack">
+    <summary>出發前清單</summary>
+    <div><ul class="chk" data-key="pack">
+      <li><label><input type="checkbox">護照（確認沒過期）</label></li>
+      <li><label><input type="checkbox">Visit Japan Web 填好入境資料，截圖 QR Code</label></li>
+      <li><label><input type="checkbox">ICOCA：iPhone 在「錢包」加入；Android 到關西機場買</label></li>
+      <li><label><input type="checkbox">日本上網：eSIM 或漫遊</label></li>
+      <li><label><input type="checkbox">打開國際漫遊「簡訊」（退稅驗證碼要用）</label></li>
+      <li><label><input type="checkbox">信用卡開通海外刷卡，帶兩張不同的</label></li>
+      <li><label><input type="checkbox">換一些日圓現金（巴士、小店用）</label></li>
+      <li><label><input type="checkbox">保暖外套、帽子、手套（伊根可能下雪）</label></li>
+      <li><label><input type="checkbox">行動電源放隨身包（不能托運）</label></li>
+      <li><label><input type="checkbox">常備藥</label></li>
+      <li><label><input type="checkbox">手機裝好 Google 地圖</label></li>
+      <li><label><input type="checkbox">把這個行程網頁「加入主畫面」</label></li>
+    </ul></div>
+  </details>
+  <details class="guide" id="g-icoca">
+    <summary>交通卡 ICOCA 怎麼買、要儲多少？</summary>
+    <div>
+      <ul>
+        <li><b>iPhone：</b>打開「錢包」App → 右上角「＋」→「交通卡」→ 選 ICOCA。用台灣信用卡儲值，第一次最少 ¥1,000。出發前在台灣就能弄好。</li>
+        <li><b>Android 或想要實體卡：</b>到關西機場 JR 關西空港站的售票機或綠色窗口買實體 ICOCA，之後在任何車站售票機用現金儲值。</li>
+        <li><b>一人一張</b>，不能兩個人刷同一張。電車、地鐵、巴士、便利商店都能刷。</li>
+        <li><b>建議每人先儲 ¥10,000</b>：自己搭車的 5 天，車資加起來每人大約 ¥9,000（包車的 12/22、12/24 不用）。不夠時在車站售票機或便利商店加值。</li>
+        <li>票價是查詢時的大約金額，點路線打開 Google 地圖會顯示當天實際票價。</li>
+      </ul>
+    </div>
+  </details>
+  <details class="guide" id="g-tax">
+    <summary>日本退稅新制（11/1 起）怎麼退？刷卡、現金都看這裡</summary>
+    <div>
+      <p><b>重點：現在不能在店裡直接免稅了。</b>結帳先付含稅價，回國那天在機場給海關確認，之後才把稅退給你。</p>
+      <ul>
+        <li><b>門檻</b>：同一家店、同一天，未稅滿 ¥5,000（含稅約 ¥5,500）才能退。最多退 10%（食品 8%），再扣店家手續費。</li>
+        <li><b>結帳時</b>：出示<b>護照正本</b>，付含稅價，<b>當場</b>依店員指示登記「要退到哪裡」。百貨公司有的規定當天要到退稅櫃台登記，過了不能補。</li>
+        <li><b>在日本會吃掉、用掉的東西要分開結帳</b>，不要跟要帶回台灣的放同一張收據。同一張收據只要少一樣，整張都可能退不了。</li>
+      </ul>
+      <p><b>刷卡付錢的人</b></p>
+      <ul>
+        <li>登記退回信用卡最方便，退款卡可以跟付款卡不同（依各店系統）。</li>
+        <li>有的系統要收簡訊驗證碼：<b>出發前打開手機的國際漫遊簡訊</b>，不然在日本收不到會失敗。</li>
+      </ul>
+      <p><b>付現金的人</b></p>
+      <ul>
+        <li>一樣能退，付款方式跟退款方式無關。結帳時一樣要登記退款方式：可以選退到信用卡／帳戶，或在機場領現金。</li>
+        <li><b>機場領現金比較貴</b>：關西機場的 Cash Japan 現金退款要扣約 10%，而且跟店家手續費分開算。能退到卡就退到卡。</li>
+      </ul>
+      <p><b>各家手續費（查到的）</b></p>
+      <ul>
+        <li><b>不收手續費</b>：唐吉訶德、BicCamera、多慶屋、鶴羽藥妝（機場領現金除外）。</li>
+        <li><b>有收</b>：阪急阪神百貨 1.55%、高島屋 1.55%、東武百貨 1%、Outlet（PIE VAT）約 1.5%、Montbell 約 2.1–3%、3COINS 每筆 ¥320。</li>
+        <li><b>還沒查到</b>：松本清、大國藥妝、UNIQLO，結帳時問店員。</li>
+      </ul>
+      <p><b>結帳時會遇到的退稅平台（店家用哪一家，就照哪一家登記）</b></p>
+      <div class="scroll"><table class="tx">
+        <thead><tr><th>平台</th><th>怎麼登記</th><th>可以退到</th><th>要輸入卡片背面安全碼</th><th>小提醒</th></tr></thead>
+        <tbody>
+          <tr><td>Global Blue</td><td>App</td><td>信用卡或現金</td><td>不用</td><td>只要卡號和到期日。部分百貨可在市區辦，但要用信用卡擔保</td></tr>
+          <tr><td>J-TaxRefund</td><td>網站</td><td>信用卡或現金</td><td>要</td><td>會試刷並傳銀行簡訊驗證。選退現金不用先上網登記，可直接到機場櫃台</td></tr>
+          <tr><td>PIE VAT</td><td>App</td><td>只能信用卡</td><td>要</td><td>要綁 App，會試刷驗證</td></tr>
+          <tr><td>JPrefund</td><td>網站</td><td>信用卡或現金</td><td>要</td><td>要退現金，得<b>先上網登記</b>，再到機場領</td></tr>
+          <tr><td>IntaSect</td><td>網站</td><td>信用卡或現金</td><td>要</td><td>會試刷驗證</td></tr>
+          <tr><td>Ocean Tax Refund</td><td>網站</td><td>只能信用卡</td><td>要</td><td>透過第三方跨境支付</td></tr>
+          <tr><td>Smaregi</td><td>網站</td><td>只能信用卡</td><td>要</td><td><b>用信用卡結帳會自動退</b>，不用登記</td></tr>
+          <tr><td>Global Tax Free</td><td>網站</td><td>信用卡或現金</td><td>要</td><td>會試刷驗證</td></tr>
+        </tbody></table></div>
+      <p class="note">「試刷」是先刷一筆小額確認卡片有效，之後會取消，不是真的扣錢。</p>
+      <p><b>要在機場領現金的話（關西機場用 Cash JAPAN）</b></p>
+      <ul>
+        <li>關西機場的現金退稅是 <b>Cash JAPAN</b>，接受 Global Blue、J-TaxRefund、JPrefund 這三家的退稅。</li>
+        <li>另一家 Self Tax Refund 只在成田、羽田、那霸，<b>關西機場沒有</b>。</li>
+        <li>其他平台（PIE VAT、Ocean、Smaregi）只能退到信用卡，沒辦法領現金。</li>
+      </ul>
+      <p><b>12/25 回國當天在關西機場（預留 30–60 分鐘）</b></p>
+      <ol class="steps">
+        <li>到「税関 KIOSK」退稅機刷護照（要退稅的東西<b>帶在身上，先不要放進托運行李</b>）</li>
+        <li>綠燈 → 到中華航空櫃台報到、托運行李</li>
+        <li>安檢、出關</li>
+        <li>要領現金的人，再到 Cash JAPAN 機台領</li>
+      </ol>
+      <ul>
+        <li>要<b>先</b>做海關確認，<b>再</b>去中華航空櫃台托運行李。托運後就不能補辦。</li>
+        <li>在出境大廳找「税関 KIOSK」（海關退稅機），刷護照，免稅商品要帶在身上：<b>綠燈</b>＝完成；<b>紅燈</b>＝到旁邊海關櫃台給他看東西。</li>
+        <li>關西機場也可以用手機的 Visit Japan Web 代替機台。</li>
+        <li>確認完成後，錢由店家或退稅業者退，沒收到要找店家，不是找海關。</li>
+      </ul>
+      <p class="note">資料整理自日本觀光廳與台灣媒體 2026/10–11 報導，各店做法可能再調整，結帳時以店員說明為準。</p>
+    </div>
+  </details>
+  </div>
+  <div class="status" id="status">正在載入大家的行程…</div>
+  <div class="dayh"><h2 id="dayTitle"></h2><span class="note">由上往下照順序走</span></div>
+  <div id="list"></div>
+</main>
+<button class="fab" id="addBtn" type="button">＋ 新增行程</button>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <form class="sheet" id="form">
+    <h3 id="dlgT">新增行程</h3>
+    <div class="row2">
+      <div><label for="fDay">日期</label><select id="fDay"></select></div>
+      <div><label for="fTime">時間</label><input id="fTime" type="time" required></div>
+    </div>
+    <label for="fTitle">要做什麼</label>
+    <input id="fTitle" required maxlength="80" placeholder="例如：吃一蘭拉麵">
+    <label for="fPlace">地點（用來在 Google 地圖找路）</label>
+    <input id="fPlace" maxlength="120" placeholder="例如：道頓堀、大阪城天守閣">
+    <div class="hint">輸入「飯店」會自動帶入住宿地址。日文名稱找得最準。</div>
+    <label for="fMode">怎麼過去（從上一站）</label>
+    <select id="fMode">
+      <option value="transit">搭電車／公車</option>
+      <option value="walking">走路</option>
+      <option value="charter">包車</option>
+      <option value="driving">計程車／開車</option>
+      <option value="flight">飛機（不導航）</option>
+      <option value="none">不用導航</option>
+    </select>
+    <label for="fNote">備註</label>
+    <textarea id="fNote" maxlength="600" placeholder="車站出口、要買的東西、預約時間…"></textarea>
+    <label for="fTicket">車票：搭什麼、在哪買、哪站到哪站、多少錢</label>
+    <textarea id="fTicket" maxlength="600" placeholder="例如：JR 環狀線 西九條 → 大阪，刷 ICOCA，約 ¥170"></textarea>
+    <label for="fJp">給司機看的日文（包車用）</label>
+    <textarea id="fJp" maxlength="400" placeholder="例如：伏見稲荷大社&#10;京都市伏見区深草藪之内町68"></textarea>
+    <div class="acts">
+      <button type="button" class="btn" id="cancel">取消</button>
+      <button type="submit" class="btn go" id="save">儲存</button>
+    </div>
+  </form>
+</div>
+
+<div class="dlg" id="hdlg" role="dialog" aria-modal="true" aria-labelledby="hT">
+  <form class="sheet" id="hform">
+    <h3 id="hT">住宿飯店</h3>
+    <label for="hName">飯店名稱或地址</label>
+    <input id="hName" maxlength="120" required placeholder="例如：Hotel Monterey Osaka">
+    <div class="hint">每天第一個行程會從這裡出發計算路線。</div>
+    <div class="acts">
+      <button type="button" class="btn" id="hcancel">取消</button>
+      <button type="submit" class="btn go">儲存</button>
+    </div>
+  </form>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<nav class="drawer" id="drawer" aria-label="選單">
+  <div class="dh">選單<button type="button" class="btn" id="drawerClose">關閉</button></div>
+  <button type="button" class="di sos" data-go="sos">迷路・緊急<small>給司機看的民宿日文、緊急電話</small></button>
+  <button type="button" class="di" data-go="g-book">預約清單<small>訂好就打勾</small></button>
+  <button type="button" class="di" data-go="g-pack">出發前清單<small>護照、ICOCA、上網…</small></button>
+  <button type="button" class="di" data-go="g-icoca">交通卡 ICOCA<small>怎麼買、儲多少</small></button>
+  <button type="button" class="di" data-go="g-tax">日本退稅新制<small>刷卡、現金、機場步驟、平台比較</small></button>
+</nav>
+<div class="drv pnl" id="pnl" role="dialog" aria-modal="true">
+  <div class="bar"><strong id="pnlT"></strong><button type="button" class="btn" id="pnlClose">關閉</button></div>
+  <div id="pnlBody"></div>
+</div>
+<div class="drv sosv" id="sos" role="dialog" aria-modal="true" aria-label="迷路・緊急">
+  <div class="bar"><span>迷路・緊急時はこちら</span><button type="button" class="btn" id="sosClose">關閉</button></div>
+  <h2>給計程車司機／路人看</h2>
+  <p class="big">すみません、道に迷いました。<br>このホテルまで連れて行ってください。</p>
+  <p class="big hotelj">日居・山 YAMA<br>（JR 西九条駅 徒歩2分）</p>
+  <p class="zh">不好意思，我迷路了，請帶我到這間民宿：日居・山 YAMA（西九條站走路 2 分）。找不到也可以請司機先開到「西九条駅」。</p>
+  <a class="btn go wide" href="https://www.google.com/maps/dir/?api=1&destination=%E8%A5%BF%E4%B9%9D%E6%9D%A1%E9%A7%85&travelmode=transit" target="_blank" rel="noopener">從我現在位置導航回民宿</a>
+  <h2 style="margin-top:22px">緊急電話（日本）</h2>
+  <ul class="tel">
+    <li><b>警察</b><a href="tel:110">110</a></li>
+    <li><b>救護車・火災</b><a href="tel:119">119</a></li>
+    <li><b>台北駐大阪經濟文化辦事處</b><span class="zh">急難專用（護照遺失、受傷、被捕等）</span><a href="tel:09087944568">090-8794-4568</a></li>
+    <li><b>辦事處一般電話</b><span class="zh">上班時間</span><a href="tel:0662278623">06-6227-8623</a></li>
+  </ul>
+</div>
+<div class="drv" id="drv" role="dialog" aria-modal="true" aria-label="給司機看">
+  <div class="bar"><span>給司機看・運転手さんへ</span><button type="button" class="btn" id="drvClose">關閉</button></div>
+  <div id="drvBody"></div>
+</div>
+<script type="application/json" id="snap">[{"id": "s0", "day": "2026-12-19", "time": "12:30", "title": "出發去高雄機場", "place": "", "mode": "none", "ticket": "高雄捷運紅線 → 高雄國際機場站，刷一卡通／悠遊卡", "note": "出站直通國際線航廈", "jp": ""}, {"id": "s1", "day": "2026-12-19", "time": "13:15", "title": "高雄機場 國際線報到", "place": "高雄國際機場 國際線航廈", "mode": "transit", "ticket": "捷運出站直通國際線航廈，走路即到", "note": "中華航空櫃台報到、托運行李", "jp": ""}, {"id": "s2", "day": "2026-12-19", "time": "15:25", "title": "CI176 起飛 高雄 → 關西", "place": "", "mode": "flight", "ticket": "", "note": "中華航空 CI176・經濟艙・A321neo・含餐點", "jp": ""}, {"id": "s3", "day": "2026-12-19", "time": "19:10", "title": "抵達關西機場 T1・入境領行李", "place": "関西国際空港 第1ターミナル", "mode": "flight", "ticket": "", "note": "日本時間。出關後到 2 樓走天橋到「關西機場站」", "jp": ""}, {"id": "s4", "day": "2026-12-19", "time": "20:30", "title": "前往民宿（西九條）", "place": "飯店", "mode": "transit", "ticket": "JR 關空快速：關西機場站 → 西九條站（不用換車，約 70 分）\n在哪買：關西機場 JR 站，直接刷 ICOCA 進站（實體卡可在這裡買）\n約 ¥1,180／人", "note": "", "jp": ""}, {"id": "s5", "day": "2026-12-19", "time": "22:00", "title": "宵夜／便利商店採買", "place": "西九条駅 コンビニ", "mode": "walking", "ticket": "", "note": "民宿附近有 7-11、FamilyMart、Lawson、LIFE 超市", "jp": ""}, {"id": "s6", "day": "2026-12-20", "time": "09:00", "title": "勝尾寺（達摩勝地）", "place": "勝尾寺", "mode": "transit", "ticket": "① JR 環狀線 西九條 → 大阪（2 站）約 ¥170\n② 走到地鐵「梅田站」搭御堂筋線（直通北大阪急行）→ 箕面萱野站，約 ¥500\n③ 箕面萱野站 8 號乘車處，阪急巴士 30 系統 → 勝尾寺（後門上車）約 ¥500\n全程刷 ICOCA", "note": "07:45 從民宿出發（勝尾寺 8 點開門）。巴士常要排隊，早點到。\n這天中午不安排固定餐廳，下午逛到哪吃到哪。", "jp": ""}, {"id": "s8", "day": "2026-12-23", "time": "10:00", "title": "梅田購物（LUCUA／Grand Front）", "place": "グランフロント大阪", "mode": "transit", "ticket": "JR 環狀線 西九條 → 大阪（2 站）約 ¥170，刷 ICOCA", "note": "早上先逛，百貨公司多數 10–11 點開門。", "jp": ""}, {"id": "s9", "day": "2026-12-23", "time": "16:00", "title": "南海部品 本店（機車用品）買東西", "place": "南海部品 本店", "mode": "walking", "ticket": "從梅田（Grand Front）走路約 15 分，不用搭車", "note": "營業時間出發前先在 Google 地圖確認", "jp": ""}, {"id": "s10", "day": "2026-12-20", "time": "18:30", "title": "A5 和牛燒肉 吃到飽＋酒喝到飽", "place": "難波 焼肉 食べ放題", "mode": "walking", "ticket": "在難波、道頓堀一帶，走路即可", "note": "店家待定，訂好後跟我說店名。", "jp": ""}, {"id": "s11", "day": "2026-12-23", "time": "21:00", "title": "回民宿", "place": "飯店", "mode": "transit", "ticket": "JR 環狀線 大阪 → 西九條（2 站）約 ¥170，刷 ICOCA", "note": "", "jp": ""}, {"id": "s12", "day": "2026-12-21", "time": "10:45", "title": "下鴨神社", "place": "下鴨神社", "mode": "transit", "ticket": "京阪電車 伏見稻荷站 → 出町柳站（不用換車，約 20 分）約 ¥300，出站走約 10 分到下鴨神社，刷 ICOCA", "note": "11:30 離開，去換和服。", "jp": ""}, {"id": "s13", "day": "2026-12-21", "time": "12:00", "title": "和服體驗", "place": "四条河原町", "mode": "transit", "ticket": "京阪電車 出町柳站 → 祇園四條站 約 ¥200，再走到和服店，刷 ICOCA", "note": "要先預約，時間訂 12:00。和服店通常 17:30 前要歸還。店家訂好後跟我說，我把地址加上去。", "jp": ""}, {"id": "s14", "day": "2026-12-21", "time": "13:15", "title": "八坂塔周邊拍照", "place": "八坂の塔", "mode": "walking", "ticket": "", "note": "", "jp": ""}, {"id": "s15", "day": "2026-12-21", "time": "13:45", "title": "二年坂・三年坂 散策", "place": "二年坂", "mode": "walking", "ticket": "", "note": "午餐在這裡邊走邊吃。", "jp": ""}, {"id": "s16", "day": "2026-12-21", "time": "14:30", "title": "清水寺", "place": "清水寺", "mode": "walking", "ticket": "", "note": "", "jp": ""}, {"id": "s17", "day": "2026-12-21", "time": "15:45", "title": "八坂神社", "place": "八坂神社", "mode": "walking", "ticket": "", "note": "", "jp": ""}, {"id": "s18", "day": "2026-12-21", "time": "16:15", "title": "祇園 花見小路", "place": "花見小路", "mode": "walking", "ticket": "", "note": "逛完 17:15 前走回和服店還衣服。", "jp": ""}, {"id": "s19", "day": "2026-12-21", "time": "18:00", "title": "搭車回大阪民宿", "place": "飯店", "mode": "transit", "ticket": "① 走到阪急「京都河原町站」→ 大阪梅田，¥410\n② JR 環狀線 大阪 → 西九條，約 ¥170\n刷 ICOCA，合計約 ¥580", "note": "還完和服再出發", "jp": ""}, {"id": "s20", "day": "2026-12-22", "time": "09:00", "title": "抵達環球影城 USJ", "place": "ユニバーサル・スタジオ・ジャパン", "mode": "transit", "ticket": "JR 夢咲線 西九條站 → Universal City 站，2 站約 5 分\n西九條站直接刷 ICOCA 進站，¥180／人，出站走 5 分到正門", "note": "門票先在 USJ 官網買好（指定日期）", "jp": ""}, {"id": "s21", "day": "2026-12-22", "time": "09:30", "title": "環球影城 USJ 玩一整天", "place": "", "mode": "none", "ticket": "", "note": "重點區：超級任天堂世界、哈利波特魔法世界。午餐、晚餐都在園內吃。", "jp": ""}, {"id": "s27", "day": "2026-12-23", "time": "12:00", "title": "壽喜燒・涮涮鍋 TSUKADA（已預約）", "place": "すき焼 しゃぶしゃぶつかだ KITTE大阪店", "mode": "walking", "ticket": "從梅田走到 JR 大阪站「西口」，直通 KITTE 大阪，搭到 5 樓", "note": "已訂位：12/23 中午 12:00，4 位\n地點：KITTE 大阪 5 樓（JR 大阪站西口直通）\n預約確認信在 Gmail（Google 預訂），到店出示就好", "jp": ""}, {"id": "s28", "day": "2026-12-20", "time": "13:00", "title": "心齋橋購物（心齋橋筋／PARCO／大丸）", "place": "心斎橋筋商店街", "mode": "transit", "ticket": "① 阪急巴士 勝尾寺 → 箕面萱野站\n② 地鐵御堂筋線（北大阪急行直通）箕面萱野 → 心齋橋站，不用換車\n約 ¥1,000–1,100（巴士＋地鐵），刷 ICOCA，全程約 1 小時 20 分", "note": "午餐在心齋橋、難波一帶隨意吃。", "jp": ""}, {"id": "s29", "day": "2026-12-20", "time": "16:30", "title": "難波・道頓堀 逛街", "place": "道頓堀", "mode": "walking", "ticket": "從心齋橋沿商店街走到道頓堀約 10 分，不用搭車", "note": "", "jp": ""}, {"id": "s31", "day": "2026-12-20", "time": "21:00", "title": "回民宿", "place": "飯店", "mode": "transit", "ticket": "阪神なんば線 大阪難波站 → 西九條（直達約 9 分）¥220，刷 ICOCA", "note": "", "jp": ""}, {"id": "s32", "day": "2026-12-24", "time": "07:30", "title": "包車到民宿接（去伊根）", "place": "", "mode": "charter", "ticket": "包車全天，不用買車票。司機聯絡方式：", "note": "大阪到伊根單程約 2.5–3 小時。12 月可能下雪，確認有雪胎。7–8 人要大台車或兩台", "jp": "日居・山 YAMA（西九条駅 徒歩2分）でお迎えをお願いします"}, {"id": "s33", "day": "2026-12-24", "time": "10:00", "title": "天橋立（天橋立ビューランド 看景）", "place": "天橋立ビューランド", "mode": "charter", "ticket": "包車。上山的纜車／吊椅票在山腳售票口現場買", "note": "日本三景之一，順路", "jp": "天橋立ビューランド（京都府宮津市文珠）"}, {"id": "s34", "day": "2026-12-24", "time": "12:00", "title": "伊根 午餐（道の駅 舟屋の里伊根）", "place": "道の駅 舟屋の里伊根", "mode": "charter", "ticket": "包車", "note": "從天橋立開車約 30–40 分", "jp": "道の駅 舟屋の里伊根（京都府与謝郡伊根町）"}, {"id": "s35", "day": "2026-12-24", "time": "13:15", "title": "伊根灣遊覽船（從海上看舟屋）", "place": "伊根湾めぐり遊覧船", "mode": "charter", "ticket": "船票在「日出」乘船處現場買，約 ¥1,200／人，海鷗餵料約 ¥100", "note": "約 25 分鐘繞伊根灣一圈", "jp": "伊根湾めぐり遊覧船 日出乗船場（京都府与謝郡伊根町日出11）"}, {"id": "s36", "day": "2026-12-24", "time": "14:00", "title": "舟屋散步・舟屋の里公園看景", "place": "舟屋の里公園", "mode": "charter", "ticket": "包車", "note": "從高處俯瞰整個伊根灣", "jp": "舟屋の里公園（伊根町）"}, {"id": "s37", "day": "2026-12-24", "time": "15:00", "title": "包車回大阪民宿", "place": "飯店", "mode": "charter", "ticket": "包車", "note": "約 18:00 到民宿（看路況）", "jp": "日居・山 YAMA（西九条駅 徒歩2分）までお願いします"}, {"id": "s38", "day": "2026-12-24", "time": "18:30", "title": "平安夜晚餐", "place": "", "mode": "none", "ticket": "", "note": "在民宿附近吃，或請司機順路載去餐廳", "jp": ""}, {"id": "s40", "day": "2026-12-25", "time": "10:30", "title": "通天閣／新世界", "place": "通天閣", "mode": "transit", "ticket": "JR 環狀線 西九條 → 新今宮站 約 ¥200，出站走約 10 分到通天閣，刷 ICOCA", "note": "早餐在民宿附近吃。", "jp": ""}, {"id": "s41", "day": "2026-12-25", "time": "12:15", "title": "拉麵 なにわ新風 總本店", "place": "拉麺 なにわ新風 総本店", "mode": "walking", "ticket": "從通天閣走路約 5–10 分", "note": "", "jp": ""}, {"id": "s42", "day": "2026-12-25", "time": "13:30", "title": "難波購物 最後補貨", "place": "なんばパークス", "mode": "walking", "ticket": "走路約 20 分；或地鐵堺筋線 惠美須町 → 日本橋 ¥190", "note": "14:15 前結束，準備回民宿拿行李", "jp": ""}, {"id": "s43", "day": "2026-12-25", "time": "14:30", "title": "回民宿拿行李", "place": "飯店", "mode": "transit", "ticket": "阪神なんば線 大阪難波站 → 西九條 ¥220，刷 ICOCA", "note": "", "jp": ""}, {"id": "s44", "day": "2026-12-25", "time": "15:15", "title": "前往關西機場", "place": "関西国際空港 第1ターミナル", "mode": "transit", "ticket": "JR 關空快速 西九條 → 關西機場（不用換車，約 70 分）約 ¥1,180，刷 ICOCA\n注意：要坐開往「関西空港」的車廂，上車前看月台指示", "note": "提早出發，留 30–60 分鐘給退稅流程", "jp": ""}, {"id": "s45", "day": "2026-12-25", "time": "16:30", "title": "關西機場 T1 報到", "place": "", "mode": "none", "ticket": "", "note": "① 先到出境大廳的「税関 KIOSK」刷護照做退稅確認（免稅品帶在身上）\n② 綠燈才去中華航空櫃台托運行李，托運後就不能補辦\n晚餐機場自理", "jp": ""}, {"id": "s46", "day": "2026-12-25", "time": "20:10", "title": "CI177 起飛 關西 → 高雄", "place": "", "mode": "flight", "ticket": "", "note": "中華航空 CI177・經濟艙・A321neo・含餐點", "jp": ""}, {"id": "s47", "day": "2026-12-25", "time": "22:45", "title": "抵達高雄機場", "place": "", "mode": "flight", "ticket": "", "note": "台灣時間", "jp": ""}, {"id": "s_usj_back", "day": "2026-12-22", "time": "20:00", "title": "搭車回民宿", "place": "飯店", "mode": "transit", "ticket": "JR 夢咲線 Universal City 站 → 西九條站，2 站約 5 分\n刷 ICOCA，¥180／人", "note": "", "jp": ""}, {"id": "s_umeda2", "day": "2026-12-23", "time": "13:30", "title": "梅田繼續逛", "place": "ルクア大阪", "mode": "walking", "ticket": "KITTE 大阪走到 LUCUA 約 5 分", "note": "", "jp": ""}, {"id": "s_umedadin", "day": "2026-12-23", "time": "18:30", "title": "一蘭拉麵 晚餐", "place": "一蘭 梅田", "mode": "walking", "ticket": "從南海部品走到梅田的一蘭約 10–15 分，不用搭車", "note": "常要排隊，人多可以先抽號碼。", "jp": ""}, {"id": "s_inari", "day": "2026-12-21", "time": "08:45", "title": "伏見稻荷大社（千本鳥居）", "place": "伏見稲荷大社", "mode": "transit", "ticket": "① JR 環狀線 西九條 → 大阪\n② JR 京都線（新快速）大阪 → 京都\n③ JR 奈良線 京都 → 稻荷站（1 站），出站就是大門\n刷 ICOCA，合計約 ¥800，約 1 小時", "note": "07:30 從民宿出發。早上人少，千本鳥居比較好拍照。\n10:00 離開，走到京阪「伏見稻荷站」（約 5 分）。", "jp": ""}]</script>
+<script>
+{
+const DAYS=[["2026-12-19","12/19","六"],["2026-12-20","12/20","日"],["2026-12-21","12/21","一"],["2026-12-22","12/22","二"],["2026-12-23","12/23","三"],["2026-12-24","12/24","四"],["2026-12-25","12/25","五"]];
+const MODE={transit:"搭車",walking:"走路",charter:"包車",driving:"計程車",flight:"航班",none:""};
+const ICON={walking:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="13" cy="4" r="2"/><path d="M10 8l-3 3 1.4 1.4L10 10.8V22h2v-6l2 2v4h2v-5l-2.5-2.5.6-3.2A6 6 0 0 0 18 12v-2a4 4 0 0 1-3.3-1.7L13.6 7a2 2 0 0 0-1.7-1H11z"/></svg>',
+transit:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8 2 4 2.5 4 6v9.5A3.5 3.5 0 0 0 7.5 19L6 20.5v.5h2l2-2h4l2 2h2v-.5L16.5 19a3.5 3.5 0 0 0 3.5-3.5V6c0-3.5-4-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10H6V6h5zm2 0V6h5v4zm3.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>',
+driving:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 6a1.5 1.5 0 0 0-1.4-1h-11a1.5 1.5 0 0 0-1.4 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11z"/></svg>',
+pin:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>',
+me:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21z"/></svg>'};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let db=null,user=null,items=[],hotel="",hotelLabel="",names={},canWrite=true,editing=null,openId=null;
+const jst=()=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());const g=t=>f.find(x=>x.type===t).value;return{d:`${g("year")}-${g("month")}-${g("day")}`,t:`${g("hour")==="24"?"00":g("hour")}:${g("minute")}`}};
+const TODAY=jst().d;
+let day=DAYS.some(d=>d[0]===TODAY)?TODAY:((()=>{try{return localStorage.getItem("osakaDay")}catch(e){return null}})()||DAYS[0][0]);
+if(!DAYS.some(d=>d[0]===day))day=DAYS[0][0];
+
+ICON.charter=ICON.driving;
+const resolve=p=>{p=(p||"").trim();return p==="飯店"?(hotel||""):p};
+const dirURL=(from,to,mode)=>{const m=mode==="charter"?"driving":["transit","walking","driving"].includes(mode)?mode:"transit";let u="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(to)+"&travelmode="+m;if(from)u+="&origin="+encodeURIComponent(from);return u};
+const mapURL=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+
+function tk(it){return it.ticket?`<div class="tk"><b>${it.mode==="charter"?"包車":"怎麼去・車票・在哪買・多少錢"}</b>${esc(it.ticket)}</div>`:""}
+function dayItems(d){return items.filter(i=>i.day===d).sort((a,b)=>(a.time||"").localeCompare(b.time||""))}
+
+function renderTabs(){
+  $("tabs").innerHTML=DAYS.map(([d,l,w])=>{const n=dayItems(d).length;return `<button role="tab" type="button" data-d="${d}" aria-selected="${d===day}">${l}<span>週${w}・${n}項</span></button>`}).join("");
+}
+function render(){
+  renderTabs();
+  const info=DAYS.find(x=>x[0]===day);
+  $("dayTitle").textContent=`${info[1]}（${info[2]}）第 ${DAYS.indexOf(info)+1} 天`;
+  $("hotelName").textContent=hotelLabel||hotel||"尚未設定";
+  const list=dayItems(day);
+  if(!list.length){$("list").innerHTML=`<div class="empty">這天還沒有行程<br>按右下角「＋ 新增行程」加一個</div>`;return}
+  let html="",prev=day===DAYS[0][0]?"":hotel,prevName=day===DAYS[0][0]?"":"民宿";
+  if(list.some(i=>i.mode==="charter"))html+=`<div class="charter"><div><strong>今天包車</strong><div class="note">司機行程表是日文的，直接拿手機給司機看</div></div><button type="button" class="btn go" data-drvday="1">司機行程表</button></div>`;
+  let nextMarked=false;
+  list.forEach((it,i)=>{
+    const to=resolve(it.place),m=it.mode||"none",isFlight=m==="flight";
+    const canNav=to&&!isFlight&&m!=="none";
+    const placeTxt=it.place==="飯店"?(hotelLabel||hotel||"民宿"):it.place;
+    let how="";
+    if(canNav||it.ticket){
+      const from=prev?`從「${esc(prevName)}」出發`:"從你目前的位置出發";
+      how=`<div class="how"><div class="how-h">怎麼去這一站</div>
+        ${canNav?`<div class="from">${ICON[m]||ICON.transit}<span>${from}，${esc(MODE[m]||"搭車")}</span></div>`:""}
+        ${it.ticket?`<div class="tkt"><div class="tkt-h">${m==="charter"?"包車":"車票・在哪買・多少錢"}</div>${esc(it.ticket)}</div>`:""}
+        ${canNav?`<a class="btn go wide" target="_blank" rel="noopener" href="${esc(dirURL(prev,to,m))}">${ICON[m]||ICON.transit}打開地圖看路線</a>`:""}
+      </div>`;
+    }
+    const by=it.by&&names[it.by]?`<div class="by">由 ${esc(names[it.by])} 新增</div>`:"";
+    if(i>0)html+=`<div class="arrow" aria-hidden="true">▼</div>`;
+    const isNow=day===TODAY&&!nextMarked&&it.time&&it.time>=jst().t;if(isNow)nextMarked=true;
+    html+=`<article class="stop m-${esc(m)}${isNow?" now":""}"${isNow?' id="nowStop"':""}>
+      <div class="sh"><span class="num">第 ${i+1} 站</span>${isNow?'<span class="nowtag">下一站</span>':""}<span class="tm">${esc(it.time)}</span>${MODE[m]?`<span class="chip">${esc(MODE[m])}</span>`:""}</div>
+      <h3>${esc(it.title)}</h3>
+      ${placeTxt?`<div class="place">地點：${esc(placeTxt)}</div>`:""}
+      ${how}
+      ${it.note?`<div class="nt"><b>注意</b>${esc(it.note)}</div>`:""}
+      <div class="acts">
+        ${it.jp?`<button type="button" class="btn go" data-drv="${esc(it.id)}">給司機看</button>`:""}
+        ${to?`<a class="btn" target="_blank" rel="noopener" href="${esc(dirURL("",to,m==="walking"?"walking":m==="charter"?"charter":"transit"))}">${ICON.me}從我現在位置去</a>`:""}
+        ${to?`<a class="btn" target="_blank" rel="noopener" href="${esc(mapURL(to))}">${ICON.pin}地圖看位置</a>`:""}
+        ${canWrite?`<button type="button" class="btn sm" data-edit="${esc(it.id)}">修改</button><button type="button" class="btn sm red" data-del="${esc(it.id)}">刪除</button>`:""}
+      </div>${by}
+    </article>`;
+    if(to){prev=to;prev&&(prevName=it.title)}
+  });
+  $("list").innerHTML=html;
+  resolveNames();
+}
+async function resolveNames(){
+  if(!user)return;const ids=[...new Set(items.map(i=>i.by).filter(id=>id&&!(id in names)))];
+  if(!ids.length)return;
+  try{const ps=await user.profiles(ids);let ch=false;ids.forEach(id=>{const n=ps?.[id]?.name||"";names[id]=n;if(n)ch=true});if(ch)render()}catch(e){ids.forEach(id=>names[id]="")}
+}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-d]");if(!b)return;day=b.dataset.d;openId=null;try{localStorage.setItem("osakaDay",day)}catch(_){}render();window.scrollTo({top:$("tabs").offsetTop,behavior:"smooth"})});
+$("list").addEventListener("click",async e=>{
+  if(e.target.closest("a"))return;
+  const dv=e.target.closest("[data-drv]"),dd=e.target.closest("[data-drvday]");
+  if(dv){showDriver([items.find(i=>i.id===dv.dataset.drv)]);return}
+  if(dd){showDriver(dayItems(day).filter(i=>i.jp));return}
+  const ed=e.target.closest("[data-edit]"),dl=e.target.closest("[data-del]");
+  if(ed){openForm(items.find(i=>i.id===ed.dataset.edit));return}
+  if(dl){
+    if(dl.dataset.sure!=="1"){dl.dataset.sure="1";dl.textContent="再按一次確定刪除";setTimeout(()=>{if(dl.isConnected){dl.dataset.sure="";dl.textContent="刪除"}},4000);return}
+    dl.disabled=true;
+    try{if(SCRIPT_URL){showStatus("刪除中…");items=await api({action:"delete",id:dl.dataset.del});showStatus(`已刪除（${stamp()}）`);render()}else await db.collection("items").doc(dl.dataset.del).delete()}catch(err){if(SCRIPT_URL){showStatus("刪除失敗，請再試一次。");dl.disabled=false}else{showErr(err);dl.disabled=false}}
+    return}
+
+});
+
+function showDriver(list){
+  list=list.filter(Boolean);
+  const info=DAYS.find(x=>x[0]===day);
+  const multi=list.length>1;
+  $("drvBody").innerHTML=`<h2>${multi?"本日の貸切ルート":"行き先"}　${esc(info[1])}</h2>
+    ${multi?`<p class="hello">よろしくお願いします。本日は下記の順番でお願いします。<br>宿泊先：日居・山 YAMA（西九条駅 徒歩2分）</p>`:`<p class="hello">ここまでお願いします。</p>`}
+    <ol>${list.map(i=>`<li><div class="tm">${esc(i.time)}</div><div class="big">${esc(i.jp)}</div><div class="zh">${esc(i.title)}</div></li>`).join("")}</ol>`;
+  $("drv").classList.add("on");$("drv").scrollTop=0;
+}
+$("drvClose").onclick=()=>$("drv").classList.remove("on");
+function fillDays(){$("fDay").innerHTML=DAYS.map(([d,l,w])=>`<option value="${d}">${l}（${w}）</option>`).join("")}
+function openForm(it){
+  editing=it||null;$("dlgT").textContent=it?"修改行程":"新增行程";
+  $("fDay").value=it?it.day:day;$("fTime").value=it?it.time:"";$("fTitle").value=it?it.title:"";
+  $("fPlace").value=it?it.place||"":"";$("fMode").value=it?it.mode||"transit":"transit";$("fNote").value=it?it.note||"":"";$("fTicket").value=it?it.ticket||"":"";$("fJp").value=it?it.jp||"":"";
+  $("dlg").classList.add("on");setTimeout(()=>$("fTime").focus(),50);
+}
+const close=()=>{$("dlg").classList.remove("on");editing=null};
+$("cancel").onclick=close;$("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")close()});
+$("addBtn").onclick=()=>{if(!db&&!SCRIPT_URL){showStatus("目前無法連線，請在 claude.ai 登入後開啟這個頁面。");return}openForm(null)};
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!db&&!SCRIPT_URL)return;
+  const data={day:$("fDay").value,time:$("fTime").value,title:$("fTitle").value.trim(),place:$("fPlace").value.trim(),mode:$("fMode").value,note:$("fNote").value.trim(),ticket:$("fTicket").value.trim(),jp:$("fJp").value.trim(),at:Date.now()};
+  if(!data.title||!data.time)return;
+  $("save").disabled=true;
+  try{
+    if(SCRIPT_URL){data.id=editing?editing.id:"n"+Date.now();showStatus("儲存中…");items=await api({action:"save",item:data});showStatus(`已儲存，大家都看得到了（${stamp()}）`);render()}
+    else if(editing){data.by=editing.by||"";await db.collection("items").doc(editing.id).set(data)}
+    else{let id="";try{id=user?await user.id():""}catch(_){}data.by=id||"";await db.collection("items").add(data)}
+    day=data.day;close();
+  }catch(err){if(SCRIPT_URL)showStatus("儲存失敗，請檢查網路再試一次。");else showErr(err)}finally{$("save").disabled=false}
+});
+
+$("hotelBtn").onclick=()=>{if(!db){showStatus("目前無法連線，請在 claude.ai 登入後開啟這個頁面。");return}$("hName").value=hotel;$("hdlg").classList.add("on");setTimeout(()=>$("hName").focus(),50)};
+$("hcancel").onclick=()=>$("hdlg").classList.remove("on");
+$("hform").addEventListener("submit",async e=>{e.preventDefault();const v=$("hName").value.trim();if(!v||v===hotel){$("hdlg").classList.remove("on");return}
+  try{await db.doc("trip/settings").set({hotel:v});$("hdlg").classList.remove("on")}catch(err){showErr(err)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){close();$("sos").classList.remove("on");closePnl();openDrawer(false);$("drv").classList.remove("on");$("hdlg").classList.remove("on")}});
+
+const SCRIPT_URL="";
+async function api(body){const r=await fetch(SCRIPT_URL,body?{method:"POST",body:JSON.stringify(body)}:{cache:"no-store"});const j=await r.json();if(!j.ok)throw new Error(j.error||"fail");return j.items||[]}
+function stamp(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+async function loadLive(){try{let list=await api();if(!list.length){list=await api({action:"seed",items:JSON.parse($("snap").textContent)})}items=list;showStatus(`已同步最新行程（${stamp()}）・大家改的都會出現在這裡`);render();return true}catch(e){showStatus("暫時連不上，先顯示上次的版本，請稍後重新整理。");return false}}
+const SHEET_ID="1woNpm12FaIvTQLiYdrzPpE4TYu2TsKzj1xdzwks5VcU";
+const SHEET_EDIT="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/edit";
+function parseCSV(t){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=""}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=""}else if(c!=='\r')f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows}
+const MODEMAP={"搭車":"transit","走路":"walking","包車":"charter","飛機":"flight","計程車":"driving","開車":"driving"};
+function rowsToItems(rows){
+  const hi=rows.findIndex(r=>r.some(c=>c.trim()==="日期")&&r.some(c=>c.trim()==="時間"));if(hi<0)return null;
+  const H=rows[hi].map(c=>c.trim()),col=n=>H.findIndex(h=>h===n||h.startsWith(n));
+  const cD=col("日期"),cT=col("時間"),cW=col("要做什麼"),cP=col("地點"),cM=H.findIndex(h=>h==="怎麼去"),cK=H.findIndex(h=>h.startsWith("怎麼去・")),cN=col("注意"),cJ=col("給司機看");
+  const g=(r,i)=>i<0?"":String(r[i]??"").trim();const out=[];
+  rows.slice(hi+1).forEach((r,k)=>{const dm=g(r,cD).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);const title=g(r,cW);if(!dm||!title)return;
+    let tm=g(r,cT).match(/(\d{1,2}):(\d{2})/);tm=tm?tm[1].padStart(2,"0")+":"+tm[2]:"";
+    let pl=g(r,cP);if(pl.startsWith("民宿")||pl==="飯店")pl="飯店";
+    out.push({id:"g"+k,day:`2026-${dm[1].padStart(2,"0")}-${dm[2].padStart(2,"0")}`,time:tm,title,place:pl,mode:MODEMAP[g(r,cM)]||"none",ticket:g(r,cK),note:g(r,cN),jp:g(r,cJ)})});
+  return out;
+}
+async function loadSheet(){
+  const urls=["https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&headers=0&t="+Date.now(),"https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&t="+Date.now()];
+  for(const u of urls){try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)continue;const list=rowsToItems(parseCSV(await r.text()));if(list&&list.length){items=list;const d=new Date();showStatus(`已讀取最新共用行程（${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")} 更新）`);render();return true}}catch(e){}}
+  return false;
+}
+function useSnap(){
+  try{items=JSON.parse($("snap").textContent)}catch(e){items=[]}
+  hotel="西九条駅";hotelLabel="日居・山 YAMA（西九條站步行 2 分）";canWrite=false;
+  $("addBtn").hidden=true;$("hotelBtn").hidden=true;
+  showStatus("正在讀取最新行程…");render();
+  if(SCRIPT_URL){canWrite=true;$("addBtn").hidden=false;$("editSheet").hidden=true;loadLive();
+    setInterval(()=>{if(!document.hidden&&!$("dlg").classList.contains("on"))loadLive()},30000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadLive()});return}
+  showStatus("");
+}
+function showStatus(t){const s=$("status");if(!t){s.hidden=true;return}s.hidden=false;s.textContent=t}
+function showErr(err){
+  if(err?.code==="invalid_argument"){canWrite=false;$("addBtn").disabled=true;showStatus("你目前只能查看行程。請請行程擁有者把你加為「Contributor（參與者）」以上才能新增或修改。");render()}
+  else if(err?.code==="quota_exceeded")showStatus("行程數量已達上限，請先刪除一些舊項目。");
+  else showStatus("儲存失敗，請稍後再試一次。");
+}
+
+document.querySelectorAll(".chk").forEach(ul=>{const k="osakaChk_"+ul.dataset.key;let st={};try{st=JSON.parse(localStorage.getItem(k)||"{}")}catch(e){}
+  ul.querySelectorAll("input").forEach((c,i)=>{c.checked=!!st[i];c.addEventListener("change",()=>{st[i]=c.checked;try{localStorage.setItem(k,JSON.stringify(st))}catch(e){}})})});
+const openDrawer=o=>{$("drawer").classList.toggle("on",o);$("scrim").classList.toggle("on",o)};
+$("menuBtn").onclick=()=>openDrawer(true);$("drawerClose").onclick=()=>openDrawer(false);$("scrim").onclick=()=>openDrawer(false);
+let pnlEl=null;
+const closePnl=()=>{if(pnlEl){$("store").appendChild(pnlEl);pnlEl=null}$("pnl").classList.remove("on")};
+document.querySelectorAll(".di").forEach(b=>b.addEventListener("click",()=>{openDrawer(false);const g=b.dataset.go;
+  if(g==="sos"){$("sos").classList.add("on");$("sos").scrollTop=0;return}
+  closePnl();pnlEl=$(g);pnlEl.open=true;$("pnlT").textContent=b.firstChild.textContent.trim();$("pnlBody").appendChild(pnlEl);$("pnl").classList.add("on");$("pnl").scrollTop=0}));
+$("pnlClose").onclick=closePnl;
+$("sosClose").onclick=()=>$("sos").classList.remove("on");
+setTimeout(()=>{const n=$("nowStop");if(n)n.scrollIntoView({block:"center"})},600);
+
+fillDays();render();
+(async()=>{
+  useSnap();return;
+  try{db=await claude.use("db");user=await claude.use("user")}catch(e){db=null}
+  if(!db){useSnap();return}
+  try{const w=await user?.can("data.write");if(w===false){canWrite=false;$("addBtn").disabled=true}}catch(_){}
+  let timer=setTimeout(()=>{if(!items.length)useSnap();else showStatus("連線較慢，資料可能還沒更新…")},10000);
+  db.collection("items").onSnapshot(snap=>{
+    items=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!snap.metadata.fromCache){clearTimeout(timer);showStatus(canWrite?"":"你目前只能查看行程。")}
+    render();
+  },err=>{clearTimeout(timer);if(!items.length)useSnap();else showStatus("行程連線中斷，請重新整理頁面。")});
+  db.doc("trip/settings").onSnapshot(s=>{hotel=s.exists?String(s.data().hotel||""):"";hotelLabel=s.exists?String(s.data().label||""):"";render()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
