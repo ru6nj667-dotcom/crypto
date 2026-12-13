@@ -288,15 +288,27 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 let C={...DEF,...ls.get("pss_cfg",{})}, ST=ls.get("pss_stats3",null), opps=[], watch=[], busy=false, timer=null, sent=ls.get("pss_sent2",{});
 const stratKey=()=>JSON.stringify(Object.keys(DEF).filter(k=>!["risk_u","lev","tg_token","tg_chat"].includes(k)).map(k=>C[k]));
 
+let lastNote="";
 async function get(path){
   for(let i=0;i<3;i++){
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
     try{
-      const r=await fetch(API+path);
+      const r=await fetch(API+path,{signal:ac.signal,cache:"no-store"});
+      clearTimeout(to);
       if(r.status===451) throw new Error("451");
-      if(r.status===429||r.status===418){await sleep(30000*(i+1));continue}
+      if(r.status===429||r.status===418){
+        const wait=r.status===418?120:30*(i+1);
+        lastNote=`幣安說請求太頻繁（${r.status}），等 ${wait} 秒再試…`; $("status").textContent=lastNote;
+        await sleep(wait*1000); continue;
+      }
       if(r.ok) return await r.json();
-    }catch(e){if(e.message==="451") throw e}
-    await sleep(1000);
+      lastNote=`幣安回應 ${r.status}`;
+    }catch(e){
+      clearTimeout(to);
+      if(e.message==="451") throw e;
+      lastNote=e.name==="AbortError"?"連線逾時（15 秒沒回應）":"網路錯誤："+e.message;
+    }
+    await sleep(1500);
   }
   return null;
 }
@@ -314,7 +326,7 @@ async function pool(items,n,fn,onProg){
 function prog(d,t,msg){$("progBar").style.width=(t?d/t*100:0)+"%";$("status").textContent=msg}
 async function universe(){
   const [info,tick,prem]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr"),get("/fapi/v1/premiumIndex")]);
-  if(!info) throw new Error("連不到幣安");
+  if(!info) throw new Error("連不到幣安（"+(lastNote||"沒有回應")+"），請檢查網路後再按一次");
   const qv={},chg={},fund={};
   (tick||[]).forEach(t=>{qv[t.symbol]=+t.quoteVolume;chg[t.symbol]=+t.priceChangePercent});
   (prem||[]).forEach(p=>fund[p.symbol]=+(p.lastFundingRate||0));
