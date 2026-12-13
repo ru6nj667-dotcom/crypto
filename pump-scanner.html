@@ -38,14 +38,14 @@ nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 <header><div class="wrap">
   <h1>合約機會掃描</h1>
-  <div class="sub">幣安 U 本位永續｜策略先回測過關才出訊號｜只讀公開行情，不下單</div>
+  <div class="sub">幣安 U 本位永續｜全部合約都看｜每個策略先回測，全市場和這個幣都賺才出訊號｜不下單</div>
   <div class="bar">
     <button id="scanBtn">掃描機會</button>
     <button id="btBtn">跑回測</button>
     <label id="autoLbl"><input type="checkbox" id="auto"> 每 5 分鐘自動掃</label>
   </div>
   <div class="prog"><i id="progBar"></i></div>
-  <div id="status">第一次用請先按「跑回測」（約 2～3 分鐘，一天跑一次就好）</div>
+  <div id="status">第一次用請先按「跑回測」（約 3 分鐘，一天跑一次就好）</div>
   <nav id="tabs">
     <button data-t="opp" class="on">機會</button>
     <button data-t="watch">觀察名單</button>
@@ -124,36 +124,44 @@ details summary{cursor:pointer;color:var(--blue);font-size:14px;padding:6px 0}
 
 <script id="core">
 const DEF={
-  // 共用
   min_qv:5, fee:0.1, risk_u:10, lev:3, bt_bars:1000,
-  // S1 暴漲整理做空
+  atr_sl:1.5, atr_tp:3, hold:48,
   lookback:120, pump_min:80, pump_max_bars:24, cons_min_bars:12, cons_max_age:96,
   cons_range_max:25, retain_min:55, vol_ratio_max:50, s1_stop:3, s1_tp:25, s1_hold:72,
-  // L1 / S2 量增突破
-  br_bars:48, br_width:20, br_vol:3, br_maxbar:15, atr_sl:1.5, atr_tp:3, br_hold:48,
-  // 策略上線門檻
-  pass_n:10, pass_pf:1.2,
+  br_bars:48, br_width:20, br_vol:3, br_maxbar:15,
+  pass_n:10, pass_pf:1.2, coin_min:3,
   tg_token:"", tg_chat:""
 };
 const LABELS={
   _a:"資金與倉位", risk_u:"每筆最多願意虧（U）", lev:"槓桿（倍）", min_qv:"24h 成交額至少（百萬 U）", fee:"一進一出手續費（%）",
-  _b:"暴漲整理做空", pump_min:"暴漲幅度至少（%）", pump_max_bars:"暴漲要在幾小時內完成", cons_min_bars:"高點後至少整理幾小時",
+  _b:"共用出場（趨勢、RSI、突破）", atr_sl:"止損＝幾倍 ATR", atr_tp:"止盈＝幾倍 ATR", hold:"最多持有幾小時",
+  _c:"量增突破", br_bars:"突破前整理幾小時", br_width:"整理區最大寬度（%）", br_vol:"突破量至少是平均的幾倍", br_maxbar:"突破那根 K 最大漲跌（%）",
+  _d:"暴漲整理做空", pump_min:"暴漲幅度至少（%）", pump_max_bars:"暴漲要在幾小時內完成", cons_min_bars:"高點後至少整理幾小時",
   cons_max_age:"高點距今最多幾小時", cons_range_max:"整理區最大寬度（%）", retain_min:"至少保留漲幅（%）",
   vol_ratio_max:"量縮到暴漲時的幾 % 以下", s1_stop:"止損＝整理高點 +（%）", s1_tp:"止盈＝進場價 -（%）", s1_hold:"最多持有幾小時",
-  _c:"量增突破（追多 / 追空）", br_bars:"突破前整理幾小時", br_width:"整理區最大寬度（%）", br_vol:"突破量至少是平均的幾倍",
-  br_maxbar:"突破那根 K 最大漲跌（%）", atr_sl:"止損＝幾倍 ATR", atr_tp:"止盈＝幾倍 ATR", br_hold:"最多持有幾小時",
-  _d:"回測與上線門檻", bt_bars:"回測用幾根 1h K（最多 1500）", pass_n:"至少要有幾筆交易", pass_pf:"獲利因子至少（賺/賠）",
-  _e:"Telegram 通知（選填）", tg_token:"Bot Token", tg_chat:"Chat ID"
+  _e:"回測與上線門檻", bt_bars:"回測用幾根 1h K（最多 1500）", pass_n:"策略至少要有幾筆交易", pass_pf:"獲利因子至少（賺/賠）",
+  coin_min:"單一幣至少幾筆才看它自己的成績",
+  _f:"Telegram 通知（選填）", tg_token:"Bot Token", tg_chat:"Chat ID"
 };
 
-function atr(bars,end,n){let s=0,k=0;for(let i=Math.max(1,end-n);i<end;i++){const b=bars[i],p=bars[i-1].c;s+=Math.max(b.h-b.l,Math.abs(b.h-p),Math.abs(b.l-p));k++}return k?s/k:0}
+function ema(a,n){const o=new Array(a.length),k=2/(n+1);let e=a[0];for(let i=0;i<a.length;i++){e=i?a[i]*k+e*(1-k):a[0];o[i]=e}return o}
+function prep(bars){
+  const n=bars.length,c=bars.map(b=>b.c),rsi=new Array(n).fill(50),atr=new Array(n).fill(0);
+  let ag=0,al=0,tr=0;
+  for(let i=1;i<n;i++){
+    const d=c[i]-c[i-1],g=Math.max(d,0),l=Math.max(-d,0);
+    const t=Math.max(bars[i].h-bars[i].l,Math.abs(bars[i].h-c[i-1]),Math.abs(bars[i].l-c[i-1]));
+    if(i<=14){ag+=g/14;al+=l/14;tr+=t/14}else{ag=(ag*13+g)/14;al=(al*13+l)/14;tr=(tr*13+t)/14}
+    if(i>=14){rsi[i]=al?100-100/(1+ag/al):100;atr[i]=tr}
+  }
+  return {e20:ema(c,20),e50:ema(c,50),e200:ema(c,200),rsi,atr};
+}
 
-// ---- S1 暴漲整理（同時給觀察名單用） ----
 function detectPump(bars,end,C){
   const w=bars.slice(Math.max(0,end-C.lookback),end), n=w.length;
   if(n<C.cons_min_bars+24) return null;
   let H=-Infinity,L=Infinity; for(const x of w){if(x.h>H)H=x.h;if(x.l<L)L=x.l}
-  if(L<=0||H/L-1<C.pump_min/100) return null; // 快速排除
+  if(L<=0||H/L-1<C.pump_min/100) return null;
   const se=n-C.cons_min_bars;
   let p=0; for(let i=1;i<se;i++) if(w[i].h>w[p].h) p=i;
   if(n-1-p>C.cons_max_age) return null;
@@ -181,34 +189,52 @@ function detectPump(bars,end,C){
   return {brk,pump,base,peak,peak_t:w[p].t,pump_bars:q-b,age:n-1-p,z_hi:zh,z_lo:zl,range:rng,retain,vol_ratio:vr};
 }
 
+const atrPlan=(C,a,d)=>e=>({sl:e-d*C.atr_sl*a,tp:e+d*C.atr_tp*a});
 const STRATS=[
+ {id:"T1",name:"多頭趨勢回踩做多",dir:1,hold:C=>C.hold,
+  desc:C=>`EMA20 > EMA50 > EMA200 且 EMA50 往上；價格回踩 EMA20 後收紅 K 站回，RSI 40～65 就多。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){const j=end-1;if(j<200)return null;const b=B[j];
+    if(!(I.e20[j]>I.e50[j]&&I.e50[j]>I.e200[j]&&I.e50[j]>I.e50[j-10]))return null;
+    if(!(b.l<=I.e20[j]*1.002&&b.c>I.e20[j]&&b.c>b.o&&I.rsi[j]>=40&&I.rsi[j]<=65))return null;
+    return {key:b.t,plan:atrPlan(C,I.atr[j],1),why:`多頭排列，回踩 EMA20（${fmt(I.e20[j])}）站回，RSI ${I.rsi[j].toFixed(0)}`}}},
+ {id:"T2",name:"空頭趨勢反彈做空",dir:-1,hold:C=>C.hold,
+  desc:C=>`EMA20 < EMA50 < EMA200 且 EMA50 往下；價格反彈碰 EMA20 後收黑 K 跌回，RSI 35～60 就空。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){const j=end-1;if(j<200)return null;const b=B[j];
+    if(!(I.e20[j]<I.e50[j]&&I.e50[j]<I.e200[j]&&I.e50[j]<I.e50[j-10]))return null;
+    if(!(b.h>=I.e20[j]*0.998&&b.c<I.e20[j]&&b.c<b.o&&I.rsi[j]>=35&&I.rsi[j]<=60))return null;
+    return {key:b.t,plan:atrPlan(C,I.atr[j],-1),why:`空頭排列，反彈到 EMA20（${fmt(I.e20[j])}）被壓回，RSI ${I.rsi[j].toFixed(0)}`}}},
+ {id:"R1",name:"超賣反彈做多",dir:1,hold:C=>C.hold,
+  desc:C=>`價格在 EMA200 之上（大方向多），RSI 跌破 30 後重新站上 30 就多。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){const j=end-1;if(j<200)return null;const b=B[j];
+    if(!(b.c>I.e200[j]&&I.rsi[j-1]<30&&I.rsi[j]>=30))return null;
+    return {key:b.t,plan:atrPlan(C,I.atr[j],1),why:`EMA200 之上，RSI 從超賣回到 ${I.rsi[j].toFixed(0)}`}}},
+ {id:"R2",name:"超買回落做空",dir:-1,hold:C=>C.hold,
+  desc:C=>`價格在 EMA200 之下（大方向空），RSI 衝上 70 後重新跌回 70 以下就空。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){const j=end-1;if(j<200)return null;const b=B[j];
+    if(!(b.c<I.e200[j]&&I.rsi[j-1]>70&&I.rsi[j]<=70))return null;
+    return {key:b.t,plan:atrPlan(C,I.atr[j],-1),why:`EMA200 之下，RSI 從超買回落到 ${I.rsi[j].toFixed(0)}`}}},
+ {id:"L1",name:"量增突破追多",dir:1,hold:C=>C.hold,
+  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤突破高點且量 ≥ 平均 ${C.br_vol} 倍就多。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){return breakout(B,I,end,C,1)}},
+ {id:"S2",name:"量增跌破追空",dir:-1,hold:C=>C.hold,
+  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤跌破低點且量 ≥ 平均 ${C.br_vol} 倍就空。止損 ${C.atr_sl} 倍 ATR，止盈 ${C.atr_tp} 倍 ATR。`,
+  sig(B,I,end,C){return breakout(B,I,end,C,-1)}},
  {id:"S1",name:"暴漲整理跌破做空",dir:-1,hold:C=>C.s1_hold,
-  desc:C=>`${C.pump_max_bars} 小時內暴漲 ≥${C.pump_min}%，高檔整理至少 ${C.cons_min_bars} 小時且量縮，收盤跌破整理區下緣就空。止損：整理區高點 +${C.s1_stop}%；止盈：-${C.s1_tp}%。`,
-  sig(bars,end,C){
-    const r=detectPump(bars,end,C); if(!r||!r.brk) return null;
-    return {key:r.peak_t,info:r,plan:e=>({sl:r.z_hi*(1+C.s1_stop/100),tp:e*(1-C.s1_tp/100)}),
-      why:`暴漲 +${r.pump*100|0}%（${r.pump_bars}h 內），整理 ${r.age}h 後跌破 ${fmt(r.z_lo)}`};
-  }},
- {id:"L1",name:"量增突破追多",dir:1,hold:C=>C.br_hold,
-  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤突破區間高點且成交量 ≥ 平均 ${C.br_vol} 倍就多。止損：${C.atr_sl} 倍 ATR；止盈：${C.atr_tp} 倍 ATR。`,
-  sig(bars,end,C){return breakout(bars,end,C,1)}},
- {id:"S2",name:"量增跌破追空",dir:-1,hold:C=>C.br_hold,
-  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤跌破區間低點且成交量 ≥ 平均 ${C.br_vol} 倍就空。止損：${C.atr_sl} 倍 ATR；止盈：${C.atr_tp} 倍 ATR。`,
-  sig(bars,end,C){return breakout(bars,end,C,-1)}},
+  desc:C=>`${C.pump_max_bars} 小時內暴漲 ≥${C.pump_min}%，高檔整理至少 ${C.cons_min_bars} 小時且量縮，收盤跌破整理區就空。止損：整理高點 +${C.s1_stop}%；止盈 -${C.s1_tp}%。`,
+  sig(B,I,end,C){const r=detectPump(B,end,C);if(!r||!r.brk)return null;
+    return {key:r.peak_t,plan:e=>({sl:r.z_hi*(1+C.s1_stop/100),tp:e*(1-C.s1_tp/100)}),
+      why:`暴漲 +${r.pump*100|0}%（${r.pump_bars}h 內），整理 ${r.age}h 後跌破 ${fmt(r.z_lo)}`}}},
 ];
 
-function breakout(bars,end,C,dir){
-  const N=C.br_bars; if(end<N+16) return null;
-  const last=bars[end-1]; let hh=-Infinity,ll=Infinity,v=0;
-  for(let i=end-1-N;i<end-1;i++){const b=bars[i];if(b.h>hh)hh=b.h;if(b.l<ll)ll=b.l;v+=b.v}
+function breakout(B,I,end,C,dir){
+  const N=C.br_bars,j=end-1; if(j<N+16) return null;
+  const last=B[j]; let hh=-Infinity,ll=Infinity,v=0;
+  for(let i=j-N;i<j;i++){const b=B[i];if(b.h>hh)hh=b.h;if(b.l<ll)ll=b.l;v+=b.v}
   v/=N; if(ll<=0||(hh-ll)/ll>C.br_width/100) return null;
-  if(last.v<C.br_vol*v) return null;
-  if(Math.abs(last.c/last.o-1)>C.br_maxbar/100) return null;
-  if(dir>0&&!(last.c>hh)) return null;
-  if(dir<0&&!(last.c<ll)) return null;
-  const a=atr(bars,end-1,14); if(!a) return null;
-  return {key:last.t,plan:e=>({sl:e-dir*C.atr_sl*a,tp:e+dir*C.atr_tp*a}),
-    why:`${N}h 橫盤 ${fmt(ll)}~${fmt(hh)}，${dir>0?"突破":"跌破"}且量放大 ${(last.v/v).toFixed(1)} 倍`};
+  if(last.v<C.br_vol*v||Math.abs(last.c/last.o-1)>C.br_maxbar/100) return null;
+  if(dir>0?!(last.c>hh):!(last.c<ll)) return null;
+  if(!I.atr[j]) return null;
+  return {key:last.t,plan:atrPlan(C,I.atr[j],dir),why:`${N}h 橫盤 ${fmt(ll)}~${fmt(hh)}，${dir>0?"突破":"跌破"}且量放大 ${(last.v/v).toFixed(1)} 倍`};
 }
 
 function simulate(bars,i,dir,e,sl,tp,hold){
@@ -221,10 +247,10 @@ function simulate(bars,i,dir,e,sl,tp,hold){
   return [end-1,bars[end-1].c,"到期"];
 }
 
-function btSymbol(sym,bars,st,C){
-  const out=[],used=new Set(),hold=st.hold(C); let i=Math.max(C.lookback,C.br_bars+16);
+function btSymbol(sym,bars,I,st,C){
+  const out=[],used=new Set(),hold=st.hold(C); let i=201;
   while(i<bars.length-1){
-    const s=st.sig(bars,i,C);
+    const s=st.sig(bars,I,i,C);
     if(s&&!used.has(s.key)){
       used.add(s.key);
       const e=bars[i].o,{sl,tp}=s.plan(e),d=st.dir;
@@ -239,12 +265,14 @@ function btSymbol(sym,bars,st,C){
 }
 
 function summarize(trades,C){
-  const n=trades.length; if(!n) return {n:0,pass:false};
+  const n=trades.length; if(!n) return {n:0,pass:false,bySym:{}};
   const w=trades.filter(t=>t.pnl>0), gw=w.reduce((a,t)=>a+t.pnl,0), gl=-trades.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0);
-  const avg=trades.reduce((a,t)=>a+t.pnl,0)/n, avgR=trades.reduce((a,t)=>a+t.R,0)/n;
+  const avgR=trades.reduce((a,t)=>a+t.R,0)/n;
   let eq=0,pk=0,dd=0; trades.slice().sort((a,b)=>a.t-b.t).forEach(t=>{eq+=t.R;pk=Math.max(pk,eq);dd=Math.max(dd,pk-eq)});
-  const pf=gl?gw/gl:(gw?99:0);
-  return {n,win:w.length/n,avg,avgR,pf,ddR:dd,totR:eq,pass:n>=C.pass_n&&avgR>0&&pf>=C.pass_pf};
+  const pf=gl?gw/gl:(gw?99:0), bySym={};
+  trades.forEach(t=>{const s=bySym[t.sym]||(bySym[t.sym]={n:0,w:0,R:0});s.n++;s.R+=t.R;if(t.pnl>0)s.w++});
+  Object.values(bySym).forEach(s=>s.R=+s.R.toFixed(3));
+  return {n,win:w.length/n,avgR,pf,ddR:dd,totR:eq,pass:n>=C.pass_n&&avgR>0&&pf>=C.pass_pf,bySym};
 }
 function fmt(x){const a=Math.abs(x);return a>=100?x.toFixed(2):a>=1?x.toFixed(4):x.toPrecision(4)}
 </script>
@@ -257,7 +285,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const tw=ms=>new Date(ms).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let C={...DEF,...ls.get("pss_cfg",{})}, ST=ls.get("pss_stats2",null), opps=[], watch=[], busy=false, timer=null, sent=ls.get("pss_sent2",{});
+let C={...DEF,...ls.get("pss_cfg",{})}, ST=ls.get("pss_stats3",null), opps=[], watch=[], busy=false, timer=null, sent=ls.get("pss_sent2",{});
 const stratKey=()=>JSON.stringify(Object.keys(DEF).filter(k=>!["risk_u","lev","tg_token","tg_chat"].includes(k)).map(k=>C[k]));
 
 async function get(path){
@@ -306,12 +334,14 @@ async function backtest(){
     const lim=Math.min(1500,Math.max(300,C.bt_bars|0));
     await pool(syms,4,async s=>{
       const {bars}=await klines(s,lim); await sleep(80);
-      STRATS.forEach(st=>{trades[st.id].push(...btSymbol(s,bars,st,C))});
+      if(bars.length<260) return;
+      const I=prep(bars);
+      STRATS.forEach(st=>{trades[st.id].push(...btSymbol(s,bars,I,st,C))});
     },(d,t)=>prog(d,t,`回測中 ${d}/${t}（約 ${Math.round(lim/24)} 天資料）…`));
     const res={};
     STRATS.forEach(st=>{const tr=trades[st.id].sort((a,b)=>b.t-a.t);res[st.id]={...summarize(tr,C),trades:tr.slice(0,40)}});
     ST={time:Date.now(),key:stratKey(),days:Math.round(lim/24),syms:syms.length,res};
-    ls.set("pss_stats2",ST);
+    ls.set("pss_stats3",ST);
     const on=STRATS.filter(s=>res[s.id].pass).length;
     prog(1,1,`回測完成：${syms.length} 個合約，${on}/${STRATS.length} 個策略過關上線`);
     renderStats();
@@ -319,6 +349,11 @@ async function backtest(){
   lock(false);
 }
 function statsOK(){return ST&&ST.key===stratKey()}
+function topCoins(r){
+  const a=Object.entries(r.bySym||{}).filter(([,s])=>s.n>=C.coin_min).sort((x,y)=>y[1].R/y[1].n-x[1].R/x[1].n).slice(0,5);
+  if(!a.length) return "";
+  return `<p style="margin:4px 0 0">這招最順的幣：${a.map(([k,s])=>`<b>${esc(k.replace("USDT",""))}</b> ${s.n}筆 ${(s.w/s.n*100).toFixed(0)}% ${s.R>=0?"+":""}${(s.R/s.n).toFixed(2)}R`).join("、")}</p>`;
+}
 function renderStats(){
   const O=$("statsOut");
   if(!ST){O.innerHTML='<div class="empty">還沒回測<br><button data-act="bt">跑回測</button></div>';return}
@@ -335,6 +370,7 @@ function renderStats(){
       <div><span>累計</span><b class="${r.totR>0?"pos":"neg"}">${r.totR>=0?"+":""}${r.totR.toFixed(1)}R</b></div>
       <div><span>最大連續回撤</span><b class="neg">-${r.ddR.toFixed(1)}R</b></div>
     </div>
+    ${topCoins(r)}
     <details><summary>最近 ${r.trades.length} 筆明細</summary><div class="scroll"><table><thead><tr><th>幣</th><th>進場</th><th>價格</th><th>出場</th><th>結果</th><th>R</th></tr></thead><tbody>
     ${r.trades.map(t=>`<tr><td>${esc(t.sym.replace("USDT",""))}</td><td>${tw(t.t)}</td><td>${fmt(t.e)}</td><td>${fmt(t.px)}</td><td>${t.why}</td><td class="${t.R>0?"pos":"neg"}">${t.R>=0?"+":""}${t.R.toFixed(2)}</td></tr>`).join("")}
     </tbody></table></div></details>`:"<p>這段期間沒有任何訊號。</p>"}
@@ -351,22 +387,31 @@ async function scan(){
     const {syms,qv,chg,fund}=await universe();
     const live=STRATS.filter(s=>ST.res[s.id].pass), o=[], w=[];
     await pool(syms,6,async s=>{
-      const {bars,px}=await klines(s,Math.max(C.lookback,C.br_bars+20)+2);
-      if(bars.length<40||!px) return;
+      const {bars,px}=await klines(s,499);
+      if(bars.length<260||!px) return;
+      const I=prep(bars);
       const p=detectPump(bars,bars.length,C);
       if(p&&!p.brk) w.push({sym:s,px,info:p,bars,fund:fund[s]||0,qv:qv[s]||0});
+      const mine=[];
       for(const st of live){
-        // 最近兩根收盤 K 內出現的訊號都算（S1 本身已含 3 根）
+        const S=ST.res[st.id], cs=S.bySym[s];
+        if(cs&&cs.n>=C.coin_min&&cs.R/cs.n<=0) continue; // 這招在這個幣過去是虧的，跳過
         for(const back of (st.id==="S1"?[0]:[0,1])){
-          const sg=st.sig(bars,bars.length-back,C); if(!sg) continue;
+          const sg=st.sig(bars,I,bars.length-back,C); if(!sg) continue;
           const {sl,tp}=sg.plan(px), d=st.dir;
-          if(!(d>0?sl<px&&px<tp:tp<px&&px<sl)) break; // 價格已經跑掉或碰到價位，失效
-          o.push({sym:s,st,px,sl,tp,why:sg.why,age:back,bars,fund:fund[s]||0,qv:qv[s]||0,chg:chg[s]||0,score:ST.res[st.id].avgR});
+          if(!(d>0?sl<px&&px<tp:tp<px&&px<sl)) break;
+          const coinR=cs&&cs.n>=C.coin_min?cs.R/cs.n:0;
+          mine.push({sym:s,st,px,sl,tp,why:sg.why,age:back,bars,cs,fund:fund[s]||0,qv:qv[s]||0,chg:chg[s]||0,score:S.avgR+0.5*Math.min(coinR,2)-0.1*back});
           break;
         }
       }
+      if(!mine.length) return;
+      if(new Set(mine.map(m=>m.st.dir)).size>1) return; // 多空訊號打架，不做
+      mine.sort((a,b)=>b.score-a.score);
+      mine[0].also=mine.slice(1).map(m=>m.st.name);
+      o.push(mine[0]);
     },(d,t)=>prog(d,t,`掃描中 ${d}/${t}…`));
-    o.sort((a,b)=>b.score-a.score||a.age-b.age);
+    o.sort((a,b)=>b.score-a.score);
     w.sort((a,b)=>b.info.pump-a.info.pump);
     opps=o; watch=w;
     prog(1,1,`${new Date().toLocaleTimeString("zh-TW",{hour12:false})} 掃完 ${syms.length} 個合約：${o.length} 個機會、${w.length} 個觀察中｜上線策略 ${live.length} 個`);
@@ -401,7 +446,9 @@ function oppCard(r,i){
     <div><span>24h 漲跌</span><b class="${r.chg>=0?"pos":"neg"}">${r.chg>=0?"+":""}${r.chg.toFixed(1)}%</b></div>
     <div><span>24h 成交額</span><b>${(r.qv/1e6).toFixed(1)}M U</b></div>
   </div>
-  <div class="hist">這個策略回測 ${S.n} 筆：勝率 <b>${(S.win*100).toFixed(0)}%</b>，平均每筆 <b class="pos">+${S.avgR.toFixed(2)}R</b>（≈ 每筆 +${(S.avgR*C.risk_u).toFixed(1)}U），最大回撤 -${S.ddR.toFixed(1)}R</div>
+  <div class="hist">全市場用這招：${S.n} 筆、勝率 <b>${(S.win*100).toFixed(0)}%</b>、平均每筆 <b class="pos">+${S.avgR.toFixed(2)}R</b>（≈ +${(S.avgR*C.risk_u).toFixed(1)}U）<br>
+  ${r.cs?`這個幣用這招：${r.cs.n} 筆、勝 ${r.cs.w} 筆、平均 <b class="${r.cs.R>0?"pos":"neg"}">${r.cs.R>=0?"+":""}${(r.cs.R/r.cs.n).toFixed(2)}R</b>${r.cs.n<C.coin_min?"（筆數太少，僅供參考）":""}`:"這個幣過去沒出現過這個訊號"}
+  ${r.also&&r.also.length?`<br>同時符合：${esc(r.also.join("、"))}`:""}</div>
   ${s.dist>0.25?`<div class="hist neg">止損距離 ${(s.dist*100).toFixed(0)}% 很遠，倉位會很小；也可以等反彈再進。</div>`:""}
   <button class="copy" data-copy="${i}">複製下單資訊</button>
   </div>`;
