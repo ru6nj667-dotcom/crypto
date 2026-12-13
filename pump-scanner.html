@@ -3,220 +3,262 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>暴漲整理做空掃描</title>
+<title>合約機會掃描</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{color-scheme:dark;--bg:#0e1420;--card:#172131;--line:#26344a;--ink:#e8eef7;--mute:#8a9ab3;--red:#f6465d;--green:#2ebd85;--yel:#f0b90b;--blue:#4fb3e8}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:40px}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--line)}
+button:disabled{opacity:.5}
 button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .wrap{max-width:900px;margin:0 auto;padding:0 14px}
+.pos{color:var(--green)}.neg{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{background:linear-gradient(180deg,#1b2638,#0e1420);padding:18px 0 14px;border-bottom:1px solid var(--line)}
+header{background:linear-gradient(180deg,#1b2638,#0e1420);padding:18px 0 12px;border-bottom:1px solid var(--line)}
 h1{margin:0;font-size:24px;line-height:1.15}
 .sub{color:var(--mute);font-size:13px;margin-top:4px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
-#scanBtn{background:var(--red);font-weight:700;flex:1 1 140px}
+#scanBtn{background:var(--yel);color:#111;font-weight:700;flex:1 1 120px}
+#btBtn{background:var(--blue);color:#06121f;font-weight:700;flex:1 1 120px}
 #autoLbl{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
 #autoLbl input{width:20px;height:20px}
 .prog{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--yel);transition:width .2s}
 #status{font-size:13px;color:var(--mute);margin-top:6px;min-height:20px}
-nav{display:flex;gap:6px;margin:14px 0 4px;overflow-x:auto}
+nav{display:flex;gap:6px;margin:12px 0 2px;overflow-x:auto}
 nav button{flex:none;min-height:38px;font-size:14px;background:transparent;border:1px solid var(--line)}
 nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 <header><div class="wrap">
-  <h1>暴漲整理 做空掃描</h1>
-  <div class="sub">幣安 U 本位永續｜找「短時間暴漲 → 高檔整理」的幣｜只讀公開行情，不下單</div>
+  <h1>合約機會掃描</h1>
+  <div class="sub">幣安 U 本位永續｜策略先回測過關才出訊號｜只讀公開行情，不下單</div>
   <div class="bar">
-    <button id="scanBtn">開始掃描</button>
+    <button id="scanBtn">掃描機會</button>
+    <button id="btBtn">跑回測</button>
     <label id="autoLbl"><input type="checkbox" id="auto"> 每 5 分鐘自動掃</label>
   </div>
   <div class="prog"><i id="progBar"></i></div>
-  <div id="status">按「開始掃描」，約 1 分鐘掃完全部合約</div>
+  <div id="status">第一次用請先按「跑回測」（約 2～3 分鐘，一天跑一次就好）</div>
   <nav id="tabs">
-    <button data-t="all" class="on">全部</button>
-    <button data-t="BREAK">🔴 跌破</button>
-    <button data-t="WATCH">🟡 整理中</button>
-    <button data-t="bt">回測</button>
+    <button data-t="opp" class="on">機會</button>
+    <button data-t="watch">觀察名單</button>
+    <button data-t="stats">策略成績</button>
     <button data-t="set">設定</button>
   </nav>
 </div></header>
 
 <style>
-#list{display:grid;gap:12px;margin-top:14px}
+.view{display:none;margin-top:14px}.view.on{display:block}
+#oppList,#watchList{display:grid;gap:12px}
 .c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.c.BREAK{border-color:#6b2633}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.sym{font-size:20px;font-weight:700}
-.sym a{color:inherit;text-decoration:none}
+.c.L{border-left:4px solid var(--green)}.c.S{border-left:4px solid var(--red)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sym{font-size:20px;font-weight:700}.sym a{color:inherit;text-decoration:none}
 .tag{font-size:12px;padding:3px 9px;border-radius:20px;font-weight:700}
-.tag.BREAK{background:var(--red);color:#fff}.tag.WATCH{background:var(--yel);color:#111}
-.px{font-size:14px;color:var(--mute)}
-.px b{color:var(--ink);font-size:17px}
-canvas{width:100%;height:110px;display:block;margin:10px 0 6px}
-.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 12px;font-size:13px}
+.tag.L{background:var(--green);color:#04140d}.tag.S{background:var(--red);color:#fff}.tag.W{background:var(--yel);color:#111}
+.rank{font-size:12px;color:var(--mute)}
+.strat{font-size:13px;color:var(--mute);margin-top:2px}
+canvas{width:100%;height:100px;display:block;margin:10px 0 6px}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.plan div{background:var(--bg);border-radius:10px;padding:8px}
+.plan span{display:block;font-size:12px;color:var(--mute)}
+.plan b{font-size:16px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 12px;font-size:13px}
 .g div span{display:block;color:var(--mute);font-size:12px}
-.g div b{font-weight:600}
-.plan{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
-.plan .sl{color:var(--red)}.plan .tp{color:var(--green)}
-.empty{color:var(--mute);text-align:center;padding:40px 10px}
-.note{font-size:12px;color:var(--mute);margin-top:14px}
+.hist{margin-top:10px;padding:8px 10px;border-radius:10px;background:#12202f;font-size:13px}
+.copy{margin-top:10px;width:100%;background:var(--line);font-size:14px}
+.empty{color:var(--mute);text-align:center;padding:36px 10px;background:var(--card);border-radius:14px}
+.empty button{margin-top:12px;background:var(--blue);color:#06121f;font-weight:700}
 </style>
 <div class="wrap">
-  <div id="list"><div class="empty">還沒掃描</div></div>
+  <div class="view on" id="v_opp"><div id="oppList"><div class="empty">還沒掃描</div></div></div>
+  <div class="view" id="v_watch">
+    <p class="sub" style="margin:0 0 10px">暴漲後還在高檔整理、還沒跌破的幣。跌破時會自動跳到「機會」。</p>
+    <div id="watchList"><div class="empty">還沒掃描</div></div>
+  </div>
 </div>
 
 <style>
-#bt,#set{display:none;margin-top:14px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.panel h2{margin:0 0 8px;font-size:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.panel h2{margin:0 0 6px;font-size:18px}
 .panel p{margin:0 0 10px;color:var(--mute);font-size:13px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.row select{min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);padding:0 10px}
-#btBtn{background:var(--blue);color:#06121f;font-weight:700}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
-.kpi div{background:var(--bg);border-radius:10px;padding:10px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.kpi div{background:var(--bg);border-radius:10px;padding:8px 10px}
 .kpi span{display:block;font-size:12px;color:var(--mute)}
-.kpi b{font-size:22px}
+.kpi b{font-size:19px}
+.badge{font-size:12px;padding:3px 9px;border-radius:20px;font-weight:700}
+.on1{background:var(--green);color:#04140d}.off1{background:#3a4658;color:var(--mute)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
-th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--mute);font-weight:500}
-.pos{color:var(--green)}.neg{color:var(--red)}
+details summary{cursor:pointer;color:var(--blue);font-size:14px;padding:6px 0}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .form label{font-size:13px;color:var(--mute)}
 .form input{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+.form h3{grid-column:1/-1;margin:8px 0 0;font-size:15px;color:var(--ink)}
 </style>
 <div class="wrap">
-  <div id="bt"><div class="panel">
-    <h2>回測</h2>
-    <p>用過去約 60 天（1500 根 1 小時 K）的資料，模擬照這個規則做空的結果。訊號出現後下一根開盤進場，不偷看未來；同一根 K 同時碰到止損和止盈，一律當作止損。全部合約約需 3～5 分鐘。</p>
-    <div class="row">
-      <select id="btEntry">
-        <option value="BREAK">跌破整理才空</option>
-        <option value="WATCH">整理中就空</option>
-      </select>
-      <button id="btBtn">開始回測</button>
-    </div>
-    <div id="btOut"></div>
-  </div></div>
-
-  <div id="set"><div class="panel">
+  <div class="view" id="v_stats"><div id="statsOut"><div class="empty">還沒回測<br><button data-act="bt">跑回測</button></div></div></div>
+  <div class="view" id="v_set"><div class="panel">
     <h2>設定</h2>
-    <p>改完按「儲存」，會記在這支手機的瀏覽器裡。</p>
+    <p>改完按「儲存」，會記在這支手機的瀏覽器裡。策略條件改了要重跑回測。</p>
     <div class="form" id="form"></div>
-    <div class="row" style="margin-top:12px">
+    <div class="bar">
       <button id="saveBtn" style="background:var(--green);color:#04140d;font-weight:700">儲存</button>
       <button id="resetBtn">還原預設</button>
       <button id="tgTest">測試 Telegram</button>
     </div>
-    <p id="setMsg"></p>
+    <p id="setMsg" style="margin-top:10px"></p>
   </div></div>
-
-  <p class="note">資料來源：幣安公開 API。訊號只是篩選條件，不保證會跌；妖幣常有軋空急拉，請一定設止損。非投資建議。</p>
+  <p class="sub" style="margin-top:16px">回測成績是過去的結果，不代表未來；同一段資料拿來挑策略，實際表現通常會比較差。妖幣常有急拉急殺、滑價，止損一定要掛。非投資建議，下單前請自己確認。</p>
 </div>
 
 <script id="core">
 const DEF={
+  // 共用
+  min_qv:5, fee:0.1, risk_u:10, lev:3, bt_bars:1000,
+  // S1 暴漲整理做空
   lookback:120, pump_min:80, pump_max_bars:24, cons_min_bars:12, cons_max_age:96,
-  cons_range_max:25, retain_min:55, vol_ratio_max:50, min_qv:5,
-  stop_buffer:3, tp_pct:25, max_hold:72, fee:0.1,
+  cons_range_max:25, retain_min:55, vol_ratio_max:50, s1_stop:3, s1_tp:25, s1_hold:72,
+  // L1 / S2 量增突破
+  br_bars:48, br_width:20, br_vol:3, br_maxbar:15, atr_sl:1.5, atr_tp:3, br_hold:48,
+  // 策略上線門檻
+  pass_n:10, pass_pf:1.2,
   tg_token:"", tg_chat:""
 };
 const LABELS={
-  pump_min:"暴漲幅度至少（%）", pump_max_bars:"暴漲要在幾小時內完成", cons_min_bars:"高點後至少整理幾小時",
+  _a:"資金與倉位", risk_u:"每筆最多願意虧（U）", lev:"槓桿（倍）", min_qv:"24h 成交額至少（百萬 U）", fee:"一進一出手續費（%）",
+  _b:"暴漲整理做空", pump_min:"暴漲幅度至少（%）", pump_max_bars:"暴漲要在幾小時內完成", cons_min_bars:"高點後至少整理幾小時",
   cons_max_age:"高點距今最多幾小時", cons_range_max:"整理區最大寬度（%）", retain_min:"至少保留漲幅（%）",
-  vol_ratio_max:"量縮到暴漲時的幾 % 以下", min_qv:"24h 成交額至少（百萬 U）", lookback:"看最近幾根 K",
-  stop_buffer:"止損＝整理高點 +（%）", tp_pct:"止盈＝進場價 -（%）", max_hold:"最多持有幾小時",
-  fee:"一進一出手續費（%）", tg_token:"Telegram Bot Token（選填）", tg_chat:"Telegram Chat ID（選填）"
+  vol_ratio_max:"量縮到暴漲時的幾 % 以下", s1_stop:"止損＝整理高點 +（%）", s1_tp:"止盈＝進場價 -（%）", s1_hold:"最多持有幾小時",
+  _c:"量增突破（追多 / 追空）", br_bars:"突破前整理幾小時", br_width:"整理區最大寬度（%）", br_vol:"突破量至少是平均的幾倍",
+  br_maxbar:"突破那根 K 最大漲跌（%）", atr_sl:"止損＝幾倍 ATR", atr_tp:"止盈＝幾倍 ATR", br_hold:"最多持有幾小時",
+  _d:"回測與上線門檻", bt_bars:"回測用幾根 1h K（最多 1500）", pass_n:"至少要有幾筆交易", pass_pf:"獲利因子至少（賺/賠）",
+  _e:"Telegram 通知（選填）", tg_token:"Bot Token", tg_chat:"Chat ID"
 };
 
-function detect(bars,end,C){
+function atr(bars,end,n){let s=0,k=0;for(let i=Math.max(1,end-n);i<end;i++){const b=bars[i],p=bars[i-1].c;s+=Math.max(b.h-b.l,Math.abs(b.h-p),Math.abs(b.l-p));k++}return k?s/k:0}
+
+// ---- S1 暴漲整理（同時給觀察名單用） ----
+function detectPump(bars,end,C){
   const w=bars.slice(Math.max(0,end-C.lookback),end), n=w.length;
   if(n<C.cons_min_bars+24) return null;
+  let H=-Infinity,L=Infinity; for(const x of w){if(x.h>H)H=x.h;if(x.l<L)L=x.l}
+  if(L<=0||H/L-1<C.pump_min/100) return null; // 快速排除
   const se=n-C.cons_min_bars;
   let p=0; for(let i=1;i<se;i++) if(w[i].h>w[p].h) p=i;
   if(n-1-p>C.cons_max_age) return null;
-  // 找「pump_max_bars 根內漲最多」的那一段：起漲低點 b → 噴到 q
   let best=0,b=0,q=0;
   for(let j=0;j<=p;j++){
     let m=j; for(let i=Math.max(0,j-C.pump_max_bars);i<=j;i++) if(w[i].l<w[m].l) m=i;
-    const r=w[m].l>0?w[j].h/w[m].l:0;
-    if(r>best){best=r;b=m;q=j}
+    const r=w[m].l>0?w[j].h/w[m].l:0; if(r>best){best=r;b=m;q=j}
   }
   if(best-1<C.pump_min/100) return null;
-  const base=w[b].l, peak=w[p].h, pump=peak/base-1;
-  const last=w[n-1];
+  const base=w[b].l, peak=w[p].h, pump=peak/base-1, last=w[n-1];
   const retain=(last.c-base)/(peak-base);
   if(retain<C.retain_min/100) return null;
-  // 整理區：最近 cons_min_bars 根；若最近 3 根內有一根收盤跌破它前面的整理區，就算跌破
   let zh,zl,rng,brk=false,ok=false;
   for(let k=0;k<3&&n-1-k-C.cons_min_bars>p;k++){
     const zone=w.slice(n-1-k-C.cons_min_bars,n-1-k);
     let h=-Infinity,l=Infinity; for(const x of zone){if(x.h>h)h=x.h;if(x.l<l)l=x.l}
-    const g=(h-l)/l;
-    if(g>C.cons_range_max/100) continue;
+    const g=(h-l)/l; if(g>C.cons_range_max/100) continue;
     if(!ok){ok=true;zh=h;zl=l;rng=g}
     if(w[n-1-k].c<l){brk=true;zh=h;zl=l;rng=g;break}
   }
   if(!ok) return null;
   let pv=0; for(let i=b;i<=q;i++) pv+=w[i].v; pv/=(q-b+1);
   let rv=0; for(const x of w.slice(-12)) rv+=x.v; rv/=12;
-  const vr=pv?rv/pv:9;
-  if(vr>C.vol_ratio_max/100) return null;
-  return {status:brk?"BREAK":"WATCH",pump,base,peak,peak_t:w[p].t,pump_bars:q-b,
-    age:n-1-p,z_hi:zh,z_lo:zl,range:rng,retain,vol_ratio:vr,close:last.c,
-    wStart:Math.max(0,end-C.lookback),pIdx:p,bIdx:b};
+  const vr=pv?rv/pv:9; if(vr>C.vol_ratio_max/100) return null;
+  return {brk,pump,base,peak,peak_t:w[p].t,pump_bars:q-b,age:n-1-p,z_hi:zh,z_lo:zl,range:rng,retain,vol_ratio:vr};
 }
 
-function simulate(bars,i,entry,stop,tp,C){
-  const end=Math.min(bars.length,i+C.max_hold);
+const STRATS=[
+ {id:"S1",name:"暴漲整理跌破做空",dir:-1,hold:C=>C.s1_hold,
+  desc:C=>`${C.pump_max_bars} 小時內暴漲 ≥${C.pump_min}%，高檔整理至少 ${C.cons_min_bars} 小時且量縮，收盤跌破整理區下緣就空。止損：整理區高點 +${C.s1_stop}%；止盈：-${C.s1_tp}%。`,
+  sig(bars,end,C){
+    const r=detectPump(bars,end,C); if(!r||!r.brk) return null;
+    return {key:r.peak_t,info:r,plan:e=>({sl:r.z_hi*(1+C.s1_stop/100),tp:e*(1-C.s1_tp/100)}),
+      why:`暴漲 +${r.pump*100|0}%（${r.pump_bars}h 內），整理 ${r.age}h 後跌破 ${fmt(r.z_lo)}`};
+  }},
+ {id:"L1",name:"量增突破追多",dir:1,hold:C=>C.br_hold,
+  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤突破區間高點且成交量 ≥ 平均 ${C.br_vol} 倍就多。止損：${C.atr_sl} 倍 ATR；止盈：${C.atr_tp} 倍 ATR。`,
+  sig(bars,end,C){return breakout(bars,end,C,1)}},
+ {id:"S2",name:"量增跌破追空",dir:-1,hold:C=>C.br_hold,
+  desc:C=>`前 ${C.br_bars} 小時橫盤（寬度 ≤${C.br_width}%），收盤跌破區間低點且成交量 ≥ 平均 ${C.br_vol} 倍就空。止損：${C.atr_sl} 倍 ATR；止盈：${C.atr_tp} 倍 ATR。`,
+  sig(bars,end,C){return breakout(bars,end,C,-1)}},
+];
+
+function breakout(bars,end,C,dir){
+  const N=C.br_bars; if(end<N+16) return null;
+  const last=bars[end-1]; let hh=-Infinity,ll=Infinity,v=0;
+  for(let i=end-1-N;i<end-1;i++){const b=bars[i];if(b.h>hh)hh=b.h;if(b.l<ll)ll=b.l;v+=b.v}
+  v/=N; if(ll<=0||(hh-ll)/ll>C.br_width/100) return null;
+  if(last.v<C.br_vol*v) return null;
+  if(Math.abs(last.c/last.o-1)>C.br_maxbar/100) return null;
+  if(dir>0&&!(last.c>hh)) return null;
+  if(dir<0&&!(last.c<ll)) return null;
+  const a=atr(bars,end-1,14); if(!a) return null;
+  return {key:last.t,plan:e=>({sl:e-dir*C.atr_sl*a,tp:e+dir*C.atr_tp*a}),
+    why:`${N}h 橫盤 ${fmt(ll)}~${fmt(hh)}，${dir>0?"突破":"跌破"}且量放大 ${(last.v/v).toFixed(1)} 倍`};
+}
+
+function simulate(bars,i,dir,e,sl,tp,hold){
+  const end=Math.min(bars.length,i+hold);
   for(let k=i;k<end;k++){
-    if(bars[k].h>=stop) return [k,stop,"止損"];
-    if(bars[k].l<=tp) return [k,tp,"止盈"];
+    const b=bars[k];
+    if(dir>0){ if(b.l<=sl) return [k,sl,"止損"]; if(b.h>=tp) return [k,tp,"止盈"]; }
+    else { if(b.h>=sl) return [k,sl,"止損"]; if(b.l<=tp) return [k,tp,"止盈"]; }
   }
   return [end-1,bars[end-1].c,"到期"];
 }
 
-function backtestSymbol(sym,bars,mode,C){
-  const out=[], used=new Set(); let i=C.lookback;
+function btSymbol(sym,bars,st,C){
+  const out=[],used=new Set(),hold=st.hold(C); let i=Math.max(C.lookback,C.br_bars+16);
   while(i<bars.length-1){
-    const r=detect(bars,i,C);
-    if(r&&r.status===mode&&!used.has(r.peak_t)){
-      used.add(r.peak_t);
-      const entry=bars[i].o, stop=r.z_hi*(1+C.stop_buffer/100);
-      if(stop<=entry){i++;continue}
-      const tp=entry*(1-C.tp_pct/100);
-      const [k,px,why]=simulate(bars,i,entry,stop,tp,C);
-      out.push({sym,t:bars[i].t,entry,exit:px,why,pnl:((entry-px)/entry-C.fee/100)*100,pump:r.pump*100});
+    const s=st.sig(bars,i,C);
+    if(s&&!used.has(s.key)){
+      used.add(s.key);
+      const e=bars[i].o,{sl,tp}=s.plan(e),d=st.dir;
+      if(!(d>0?sl<e&&e<tp:tp<e&&e<sl)){i++;continue}
+      const [k,px,why]=simulate(bars,i,d,e,sl,tp,hold);
+      const pnl=(d*(px-e)/e-C.fee/100)*100, risk=Math.abs(e-sl)/e*100;
+      out.push({sym,t:bars[i].t,e,px,why,pnl,R:pnl/risk});
       i=k+1;
     } else i++;
   }
   return out;
 }
+
+function summarize(trades,C){
+  const n=trades.length; if(!n) return {n:0,pass:false};
+  const w=trades.filter(t=>t.pnl>0), gw=w.reduce((a,t)=>a+t.pnl,0), gl=-trades.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0);
+  const avg=trades.reduce((a,t)=>a+t.pnl,0)/n, avgR=trades.reduce((a,t)=>a+t.R,0)/n;
+  let eq=0,pk=0,dd=0; trades.slice().sort((a,b)=>a.t-b.t).forEach(t=>{eq+=t.R;pk=Math.max(pk,eq);dd=Math.max(dd,pk-eq)});
+  const pf=gl?gw/gl:(gw?99:0);
+  return {n,win:w.length/n,avg,avgR,pf,ddR:dd,totR:eq,pass:n>=C.pass_n&&avgR>0&&pf>=C.pass_pf};
+}
+function fmt(x){const a=Math.abs(x);return a>=100?x.toFixed(2):a>=1?x.toFixed(4):x.toPrecision(4)}
 </script>
 
 <script>
 {
 const API="https://fapi.binance.com";
-let C=load(), hits=[], tab="all", busy=false, timer=null, sent={};
-try{sent=JSON.parse(localStorage.getItem("pss_sent")||"{}")}catch(e){}
-
-function load(){try{return {...DEF,...JSON.parse(localStorage.getItem("pss_cfg")||"{}")}}catch(e){return {...DEF}}}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-const f=x=>{const a=Math.abs(x);return a>=100?x.toFixed(2):a>=1?x.toFixed(4):x.toPrecision(4)};
 const tw=ms=>new Date(ms).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let C={...DEF,...ls.get("pss_cfg",{})}, ST=ls.get("pss_stats2",null), opps=[], watch=[], busy=false, timer=null, sent=ls.get("pss_sent2",{});
+const stratKey=()=>JSON.stringify(Object.keys(DEF).filter(k=>!["risk_u","lev","tg_token","tg_chat"].includes(k)).map(k=>C[k]));
 
 async function get(path){
   for(let i=0;i<3;i++){
@@ -225,183 +267,230 @@ async function get(path){
       if(r.status===451) throw new Error("451");
       if(r.status===429||r.status===418){await sleep(30000*(i+1));continue}
       if(r.ok) return await r.json();
-    }catch(e){ if(e.message==="451") throw e; }
+    }catch(e){if(e.message==="451") throw e}
     await sleep(1000);
   }
   return null;
 }
 async function klines(s,limit){
   const raw=await get(`/fapi/v1/klines?symbol=${s}&interval=1h&limit=${limit}`);
-  if(!raw) return [];
+  if(!raw) return {bars:[],px:0};
   const now=Date.now();
-  return raw.filter(k=>k[6]<now).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[7]}));
+  const all=raw.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[7],ct:k[6]}));
+  return {bars:all.filter(b=>b.ct<now),px:all.length?all[all.length-1].c:0};
 }
 async function pool(items,n,fn,onProg){
   let idx=0,done=0;
-  await Promise.all(Array.from({length:n},async()=>{
-    while(idx<items.length){const it=items[idx++];await fn(it);done++;onProg(done,items.length)}
-  }));
+  await Promise.all(Array.from({length:n},async()=>{while(idx<items.length){const it=items[idx++];await fn(it);done++;onProg(done,items.length)}}));
 }
 function prog(d,t,msg){$("progBar").style.width=(t?d/t*100:0)+"%";$("status").textContent=msg}
-
-async function symbols(){
+async function universe(){
   const [info,tick,prem]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr"),get("/fapi/v1/premiumIndex")]);
   if(!info) throw new Error("連不到幣安");
-  const qv={},fund={};
-  (tick||[]).forEach(t=>qv[t.symbol]=+t.quoteVolume);
+  const qv={},chg={},fund={};
+  (tick||[]).forEach(t=>{qv[t.symbol]=+t.quoteVolume;chg[t.symbol]=+t.priceChangePercent});
   (prem||[]).forEach(p=>fund[p.symbol]=+(p.lastFundingRate||0));
-  const syms=info.symbols.filter(s=>s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT"&&s.status==="TRADING").map(s=>s.symbol);
-  return {syms,qv,fund};
+  const syms=info.symbols.filter(s=>s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT"&&s.status==="TRADING").map(s=>s.symbol).filter(s=>(qv[s]||0)>=C.min_qv*1e6);
+  return {syms,qv,chg,fund};
 }
+function lock(on){busy=on;$("scanBtn").disabled=on;$("btBtn").disabled=on}
+function errMsg(e){return e.message==="451"?"幣安擋了這個網路（451），請關掉 VPN 或換網路":"失敗："+e.message}
 
-async function scan(){
-  if(busy) return; busy=true; $("scanBtn").disabled=true;
+// ---------- 回測 ----------
+async function backtest(){
+  if(busy) return; lock(true);
   try{
     prog(0,0,"讀取合約清單…");
-    const {syms,qv,fund}=await symbols();
-    const list=syms.filter(s=>(qv[s]||0)>=C.min_qv*1e6);
-    const found=[];
-    await pool(list,6,async s=>{
-      const bars=await klines(s,C.lookback+2);
-      const r=detect(bars,bars.length,C);
-      if(r){r.symbol=s;r.funding=fund[s]||0;r.qv=qv[s]||0;r.bars=bars;found.push(r)}
-    },(d,t)=>prog(d,t,`掃描中 ${d}/${t}…`));
-    found.sort((a,b)=>(a.status==="BREAK"?0:1)-(b.status==="BREAK"?0:1)||b.pump-a.pump);
-    hits=found;
-    const nb=found.filter(x=>x.status==="BREAK").length;
-    prog(1,1,`${new Date().toLocaleTimeString("zh-TW",{hour12:false})} 掃完 ${list.length} 個合約：跌破 ${nb}、整理中 ${found.length-nb}`);
-    render(); notify(found);
-  }catch(e){
-    prog(0,0,e.message==="451"?"幣安擋了這個網路（451），請關 VPN 或換網路":"掃描失敗："+e.message);
-  }
-  busy=false; $("scanBtn").disabled=false;
+    const {syms}=await universe();
+    const trades={}; STRATS.forEach(s=>trades[s.id]=[]);
+    const lim=Math.min(1500,Math.max(300,C.bt_bars|0));
+    await pool(syms,4,async s=>{
+      const {bars}=await klines(s,lim); await sleep(80);
+      STRATS.forEach(st=>{trades[st.id].push(...btSymbol(s,bars,st,C))});
+    },(d,t)=>prog(d,t,`回測中 ${d}/${t}（約 ${Math.round(lim/24)} 天資料）…`));
+    const res={};
+    STRATS.forEach(st=>{const tr=trades[st.id].sort((a,b)=>b.t-a.t);res[st.id]={...summarize(tr,C),trades:tr.slice(0,40)}});
+    ST={time:Date.now(),key:stratKey(),days:Math.round(lim/24),syms:syms.length,res};
+    ls.set("pss_stats2",ST);
+    const on=STRATS.filter(s=>res[s.id].pass).length;
+    prog(1,1,`回測完成：${syms.length} 個合約，${on}/${STRATS.length} 個策略過關上線`);
+    renderStats();
+  }catch(e){prog(0,0,errMsg(e))}
+  lock(false);
+}
+function statsOK(){return ST&&ST.key===stratKey()}
+function renderStats(){
+  const O=$("statsOut");
+  if(!ST){O.innerHTML='<div class="empty">還沒回測<br><button data-act="bt">跑回測</button></div>';return}
+  const stale=!statsOK();
+  O.innerHTML=`<p class="sub" style="margin:0 0 10px">${tw(ST.time)} 用 ${ST.syms} 個合約、過去約 ${ST.days} 天的 1 小時 K 回測。「R」＝以止損距離為 1 單位，+1R 就是賺到你願意虧的那麼多。${stale?'<b class="neg">條件改過了，請重跑回測。</b>':""}</p>`+
+  STRATS.map(st=>{const r=ST.res[st.id]||{n:0};return `<div class="panel">
+    <div class="top"><h2>${st.name}</h2><span class="badge ${r.pass?"on1":"off1"}">${r.pass?"已上線":"未過關・不出訊號"}</span></div>
+    <p>${esc(st.desc(C))}</p>
+    ${r.n?`<div class="kpi">
+      <div><span>交易數</span><b>${r.n}</b></div>
+      <div><span>勝率</span><b>${(r.win*100).toFixed(0)}%</b></div>
+      <div><span>平均每筆</span><b class="${r.avgR>0?"pos":"neg"}">${r.avgR>=0?"+":""}${r.avgR.toFixed(2)}R</b></div>
+      <div><span>獲利因子</span><b>${r.pf.toFixed(2)}</b></div>
+      <div><span>累計</span><b class="${r.totR>0?"pos":"neg"}">${r.totR>=0?"+":""}${r.totR.toFixed(1)}R</b></div>
+      <div><span>最大連續回撤</span><b class="neg">-${r.ddR.toFixed(1)}R</b></div>
+    </div>
+    <details><summary>最近 ${r.trades.length} 筆明細</summary><div class="scroll"><table><thead><tr><th>幣</th><th>進場</th><th>價格</th><th>出場</th><th>結果</th><th>R</th></tr></thead><tbody>
+    ${r.trades.map(t=>`<tr><td>${esc(t.sym.replace("USDT",""))}</td><td>${tw(t.t)}</td><td>${fmt(t.e)}</td><td>${fmt(t.px)}</td><td>${t.why}</td><td class="${t.R>0?"pos":"neg"}">${t.R>=0?"+":""}${t.R.toFixed(2)}</td></tr>`).join("")}
+    </tbody></table></div></details>`:"<p>這段期間沒有任何訊號。</p>"}
+  </div>`}).join("");
 }
 
-function card(r,i){
-  const sl=r.z_hi*(1+C.stop_buffer/100), tp=r.close*(1-C.tp_pct/100);
-  const risk=(sl/r.close-1)*100;
-  return `<div class="c ${r.status}">
-  <div class="top"><div class="sym"><a href="https://www.binance.com/zh-TC/futures/${esc(r.symbol)}" target="_blank" rel="noopener">${esc(r.symbol.replace("USDT",""))}<small style="color:var(--mute);font-size:13px">/USDT</small></a></div>
-  <span class="tag ${r.status}">${r.status==="BREAK"?"跌破整理":"高檔整理中"}</span></div>
-  <div class="px">現價 <b>${f(r.close)}</b>　暴漲 <b style="color:var(--green)">+${r.pump*100|0}%</b>（${r.pump_bars} 小時內）</div>
-  <canvas data-i="${i}"></canvas>
-  <div class="g">
-    <div><span>起漲 → 高點</span><b>${f(r.base)} → ${f(r.peak)}</b></div>
-    <div><span>高點時間</span><b>${tw(r.peak_t)}（${r.age}h 前）</b></div>
-    <div><span>整理區</span><b>${f(r.z_lo)} ~ ${f(r.z_hi)}</b></div>
-    <div><span>區間寬度</span><b>${(r.range*100).toFixed(0)}%</b></div>
-    <div><span>量縮到</span><b>${(r.vol_ratio*100).toFixed(0)}%</b></div>
-    <div><span>資金費率</span><b class="${r.funding<0?"neg":""}">${(r.funding*100).toFixed(4)}%</b></div>
-    <div><span>24h 成交額</span><b>${(r.qv/1e6).toFixed(1)}M U</b></div>
-    <div><span>保留漲幅</span><b>${(r.retain*100).toFixed(0)}%</b></div>
+// ---------- 掃描 ----------
+async function scan(){
+  if(busy) return;
+  if(!statsOK()){prog(0,0,"策略還沒回測（或條件改過），先跑回測…");await backtest();if(!statsOK()) return}
+  lock(true);
+  try{
+    prog(0,0,"讀取合約清單…");
+    const {syms,qv,chg,fund}=await universe();
+    const live=STRATS.filter(s=>ST.res[s.id].pass), o=[], w=[];
+    await pool(syms,6,async s=>{
+      const {bars,px}=await klines(s,Math.max(C.lookback,C.br_bars+20)+2);
+      if(bars.length<40||!px) return;
+      const p=detectPump(bars,bars.length,C);
+      if(p&&!p.brk) w.push({sym:s,px,info:p,bars,fund:fund[s]||0,qv:qv[s]||0});
+      for(const st of live){
+        // 最近兩根收盤 K 內出現的訊號都算（S1 本身已含 3 根）
+        for(const back of (st.id==="S1"?[0]:[0,1])){
+          const sg=st.sig(bars,bars.length-back,C); if(!sg) continue;
+          const {sl,tp}=sg.plan(px), d=st.dir;
+          if(!(d>0?sl<px&&px<tp:tp<px&&px<sl)) break; // 價格已經跑掉或碰到價位，失效
+          o.push({sym:s,st,px,sl,tp,why:sg.why,age:back,bars,fund:fund[s]||0,qv:qv[s]||0,chg:chg[s]||0,score:ST.res[st.id].avgR});
+          break;
+        }
+      }
+    },(d,t)=>prog(d,t,`掃描中 ${d}/${t}…`));
+    o.sort((a,b)=>b.score-a.score||a.age-b.age);
+    w.sort((a,b)=>b.info.pump-a.info.pump);
+    opps=o; watch=w;
+    prog(1,1,`${new Date().toLocaleTimeString("zh-TW",{hour12:false})} 掃完 ${syms.length} 個合約：${o.length} 個機會、${w.length} 個觀察中｜上線策略 ${live.length} 個`);
+    renderOpps(); renderWatch(); notify(o);
+  }catch(e){prog(0,0,errMsg(e))}
+  lock(false);
+}
+
+function sizing(px,sl){
+  const dist=Math.abs(px-sl)/px, notional=C.risk_u/dist, margin=notional/C.lev, qty=notional/px;
+  return {dist,notional,margin,qty};
+}
+function oppCard(r,i){
+  const d=r.st.dir, L=d>0, s=sizing(r.px,r.sl), S=ST.res[r.st.id];
+  const rr=Math.abs(r.tp-r.px)/Math.abs(r.px-r.sl);
+  const name=r.sym.replace("USDT","");
+  return `<div class="c ${L?"L":"S"}">
+  <div class="top"><div class="sym"><a href="https://www.binance.com/zh-TC/futures/${esc(r.sym)}" target="_blank" rel="noopener">${esc(name)}<small style="color:var(--mute);font-size:13px">/USDT</small></a></div>
+  <span class="tag ${L?"L":"S"}">${L?"做多":"做空"}</span></div>
+  <div class="strat">#${i+1}｜${r.st.name}｜${r.age?"1 小時前":"剛剛"}出現｜${esc(r.why)}</div>
+  <canvas data-k="o${i}"></canvas>
+  <div class="plan">
+    <div><span>進場（現價附近）</span><b>${fmt(r.px)}</b></div>
+    <div><span>止損</span><b class="neg">${fmt(r.sl)}</b><span>${L?"-":"+"}${(s.dist*100).toFixed(1)}%</span></div>
+    <div><span>止盈</span><b class="pos">${fmt(r.tp)}</b><span>${L?"+":"-"}${(Math.abs(r.tp/r.px-1)*100).toFixed(1)}%</span></div>
   </div>
-  <div class="plan"><span class="sl">止損 ${f(sl)}（+${risk.toFixed(1)}%）</span><span class="tp">止盈 ${f(tp)}（-${C.tp_pct}%）</span></div>
+  <div class="g">
+    <div><span>建議倉位（虧損上限 ${C.risk_u}U）</span><b>${s.notional.toFixed(0)} U ≈ ${s.qty<10?s.qty.toFixed(3):s.qty.toFixed(0)} ${esc(name)}</b></div>
+    <div><span>保證金（${C.lev}x）</span><b>${s.margin.toFixed(1)} U</b></div>
+    <div><span>盈虧比</span><b>1 : ${rr.toFixed(1)}</b></div>
+    <div><span>資金費率</span><b class="${(L?r.fund>0:r.fund<0)?"neg":""}">${(r.fund*100).toFixed(4)}%</b></div>
+    <div><span>24h 漲跌</span><b class="${r.chg>=0?"pos":"neg"}">${r.chg>=0?"+":""}${r.chg.toFixed(1)}%</b></div>
+    <div><span>24h 成交額</span><b>${(r.qv/1e6).toFixed(1)}M U</b></div>
+  </div>
+  <div class="hist">這個策略回測 ${S.n} 筆：勝率 <b>${(S.win*100).toFixed(0)}%</b>，平均每筆 <b class="pos">+${S.avgR.toFixed(2)}R</b>（≈ 每筆 +${(S.avgR*C.risk_u).toFixed(1)}U），最大回撤 -${S.ddR.toFixed(1)}R</div>
+  ${s.dist>0.25?`<div class="hist neg">止損距離 ${(s.dist*100).toFixed(0)}% 很遠，倉位會很小；也可以等反彈再進。</div>`:""}
+  <button class="copy" data-copy="${i}">複製下單資訊</button>
   </div>`;
 }
-
-function draw(cv,r){
-  const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
-  cv.width=W*dpr; cv.height=H*dpr;
-  const x=cv.getContext("2d"); x.scale(dpr,dpr);
-  const bs=r.bars.slice(-C.lookback); if(!bs.length) return;
-  let hi=-Infinity,lo=Infinity; bs.forEach(b=>{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)});
-  const pad=4, Y=v=>pad+(hi-v)/(hi-lo||1)*(H-pad*2), bw=W/bs.length;
-  x.fillStyle="rgba(240,185,11,.13)";
-  x.fillRect(W-bw*(C.cons_min_bars+1),Y(r.z_hi),bw*C.cons_min_bars,Y(r.z_lo)-Y(r.z_hi));
-  bs.forEach((b,i)=>{
-    const up=b.c>=b.o; x.strokeStyle=x.fillStyle=up?"#2ebd85":"#f6465d";
-    const cx=i*bw+bw/2; x.beginPath(); x.moveTo(cx,Y(b.h)); x.lineTo(cx,Y(b.l)); x.lineWidth=1; x.stroke();
-    const t=Y(Math.max(b.o,b.c)), h=Math.max(1,Math.abs(Y(b.o)-Y(b.c)));
-    x.fillRect(i*bw+bw*.15,t,Math.max(1,bw*.7),h);
-  });
-  x.setLineDash([4,3]); x.strokeStyle="#f6465d"; x.lineWidth=1;
-  const sl=Y(Math.min(hi,r.z_hi*(1+C.stop_buffer/100))); x.beginPath(); x.moveTo(0,sl); x.lineTo(W,sl); x.stroke();
-  x.setLineDash([]);
+function watchCard(r,i){
+  const p=r.info;
+  return `<div class="c"><div class="top"><div class="sym"><a href="https://www.binance.com/zh-TC/futures/${esc(r.sym)}" target="_blank" rel="noopener">${esc(r.sym.replace("USDT",""))}</a></div><span class="tag W">高檔整理中</span></div>
+  <div class="strat">現價 ${fmt(r.px)}｜暴漲 +${p.pump*100|0}%（${p.pump_bars}h 內）｜已整理 ${p.age}h</div>
+  <canvas data-k="w${i}"></canvas>
+  <div class="g">
+    <div><span>整理區</span><b>${fmt(p.z_lo)} ~ ${fmt(p.z_hi)}</b></div>
+    <div><span>跌破 ${fmt(p.z_lo)} 就是做空訊號</span><b>距離 -${((1-p.z_lo/r.px)*100).toFixed(1)}%</b></div>
+    <div><span>量縮到</span><b>${(p.vol_ratio*100).toFixed(0)}%</b></div>
+    <div><span>資金費率</span><b>${(r.fund*100).toFixed(4)}%</b></div>
+  </div></div>`;
 }
-
-function render(){
-  const L=$("list");
-  const show=tab==="all"?hits:hits.filter(h=>h.status===tab);
-  if(!show.length){L.innerHTML=`<div class="empty">${hits.length?"這一類目前沒有":"目前沒有符合條件的幣，可以到「設定」放寬條件"}</div>`;return}
-  L.innerHTML=show.map((r,i)=>card(r,i)).join("");
-  L.querySelectorAll("canvas").forEach(cv=>draw(cv,show[+cv.dataset.i]));
+function draw(cv,bars,lines){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight; if(!W) return;
+  cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext("2d");x.scale(dpr,dpr);
+  const bs=bars.slice(-96); let hi=-Infinity,lo=Infinity;
+  bs.forEach(b=>{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)}); lines.forEach(l=>{hi=Math.max(hi,l.v);lo=Math.min(lo,l.v)});
+  const pad=4,Y=v=>pad+(hi-v)/(hi-lo||1)*(H-pad*2),bw=W/bs.length;
+  bs.forEach((b,i)=>{const up=b.c>=b.o;x.strokeStyle=x.fillStyle=up?"#2ebd85":"#f6465d";const cx=i*bw+bw/2;
+    x.beginPath();x.moveTo(cx,Y(b.h));x.lineTo(cx,Y(b.l));x.lineWidth=1;x.stroke();
+    x.fillRect(i*bw+bw*.15,Y(Math.max(b.o,b.c)),Math.max(1,bw*.7),Math.max(1,Math.abs(Y(b.o)-Y(b.c))))});
+  x.setLineDash([4,3]);lines.forEach(l=>{x.strokeStyle=l.c;x.beginPath();x.moveTo(0,Y(l.v));x.lineTo(W,Y(l.v));x.stroke()});x.setLineDash([]);
 }
-
-function notify(found){
-  const fresh=found.filter(r=>sent[r.symbol+r.status]!==r.peak_t);
-  fresh.forEach(r=>sent[r.symbol+r.status]=r.peak_t);
-  try{localStorage.setItem("pss_sent",JSON.stringify(sent))}catch(e){}
+function renderOpps(){
+  const L=$("oppList");
+  if(!statsOK()){L.innerHTML='<div class="empty">策略還沒回測，先跑一次才知道哪些策略能用<br><button data-act="bt">跑回測</button></div>';return}
+  const live=STRATS.filter(s=>ST.res[s.id].pass);
+  if(!live.length){L.innerHTML='<div class="empty">目前沒有任何策略回測過關，所以不出訊號。<br>這代表照這些規則做，過去是虧錢的。可以到「設定」調條件後重跑回測。</div>';return}
+  if(!opps.length){L.innerHTML=`<div class="empty">現在沒有符合條件的機會。<br>上線中：${live.map(s=>s.name).join("、")}<br>沒機會就不要硬做。</div>`;return}
+  L.innerHTML=opps.map(oppCard).join("");
+  L.querySelectorAll("canvas").forEach(cv=>{const r=opps[+cv.dataset.k.slice(1)];draw(cv,r.bars,[{v:r.sl,c:"#f6465d"},{v:r.tp,c:"#2ebd85"},{v:r.px,c:"#8a9ab3"}])});
+}
+function renderWatch(){
+  const L=$("watchList");
+  if(!watch.length){L.innerHTML='<div class="empty">目前沒有暴漲後在高檔整理的幣</div>';return}
+  L.innerHTML=watch.map(watchCard).join("");
+  L.querySelectorAll("canvas").forEach(cv=>{const r=watch[+cv.dataset.k.slice(1)];draw(cv,r.bars,[{v:r.info.z_lo,c:"#f0b90b"},{v:r.info.z_hi,c:"#f0b90b"}])});
+}
+function orderText(r){
+  const s=sizing(r.px,r.sl),name=r.sym.replace("USDT","");
+  return `${r.sym} ${r.st.dir>0?"做多":"做空"}（${r.st.name}）\n進場：${fmt(r.px)} 附近\n止損：${fmt(r.sl)}\n止盈：${fmt(r.tp)}\n倉位：${s.notional.toFixed(0)} U（約 ${s.qty<10?s.qty.toFixed(3):s.qty.toFixed(0)} ${name}），${C.lev}x，保證金 ${s.margin.toFixed(1)} U\n最多虧：約 ${C.risk_u} U`;
+}
+function notify(o){
+  const fresh=o.filter(r=>sent[r.sym+r.st.id]!==r.bars[r.bars.length-1-r.age].t);
+  fresh.forEach(r=>sent[r.sym+r.st.id]=r.bars[r.bars.length-1-r.age].t); ls.set("pss_sent2",sent);
   if(!fresh.length) return;
-  if("Notification" in window&&Notification.permission==="granted"){
-    try{new Notification("做空掃描",{body:fresh.map(r=>(r.status==="BREAK"?"🔴 ":"🟡 ")+r.symbol).join("、")})}catch(e){}
-  }
-  fresh.forEach(r=>tg(`${r.status==="BREAK"?"🔴 跌破整理，可考慮空":"🟡 高檔整理中"}\n${r.symbol} 現價 ${f(r.close)}\n暴漲 +${r.pump*100|0}%（${r.pump_bars}h 內）\n整理區 ${f(r.z_lo)} ~ ${f(r.z_hi)}\n止損 ${f(r.z_hi*(1+C.stop_buffer/100))}｜止盈 ${f(r.close*(1-C.tp_pct/100))}`));
+  if("Notification" in window&&Notification.permission==="granted"){try{new Notification("合約機會",{body:fresh.map(r=>(r.st.dir>0?"🟢 多 ":"🔴 空 ")+r.sym).join("、")})}catch(e){}}
+  fresh.forEach(r=>tg((r.st.dir>0?"🟢 ":"🔴 ")+orderText(r)));
 }
 function tg(text){
   if(!C.tg_token||!C.tg_chat) return;
   fetch(`https://api.telegram.org/bot${encodeURIComponent(C.tg_token)}/sendMessage?chat_id=${encodeURIComponent(C.tg_chat)}&text=${encodeURIComponent(text)}`,{mode:"no-cors"}).catch(()=>{});
 }
 
-async function backtest(){
-  if(busy) return; busy=true; $("btBtn").disabled=true;
-  const mode=$("btEntry").value, out=$("btOut");
-  try{
-    out.innerHTML="";
-    const {syms}=await symbols();
-    let trades=[];
-    await pool(syms,3,async s=>{
-      const bars=await klines(s,1500); await sleep(150);
-      trades=trades.concat(backtestSymbol(s,bars,mode,C));
-    },(d,t)=>prog(d,t,`回測中 ${d}/${t}…`));
-    trades.sort((a,b)=>a.t-b.t);
-    prog(1,1,`回測完成：${syms.length} 個合約`);
-    if(!trades.length){out.innerHTML='<p>這段期間沒有任何訊號，可以放寬條件再試。</p>';return}
-    const wins=trades.filter(t=>t.pnl>0).length, avg=trades.reduce((a,t)=>a+t.pnl,0)/trades.length;
-    let eq=1,pk=1,mdd=0; trades.forEach(t=>{eq*=1+0.1*t.pnl/100;pk=Math.max(pk,eq);mdd=Math.max(mdd,1-eq/pk)});
-    const cnt=w=>trades.filter(t=>t.why===w).length;
-    out.innerHTML=`<div class="kpi">
-      <div><span>交易數</span><b>${trades.length}</b></div>
-      <div><span>勝率</span><b>${(wins/trades.length*100).toFixed(1)}%</b></div>
-      <div><span>平均每筆</span><b class="${avg>=0?"pos":"neg"}">${avg>=0?"+":""}${avg.toFixed(2)}%</b></div>
-      <div><span>每筆 10% 資金 1x 總報酬</span><b class="${eq>=1?"pos":"neg"}">${((eq-1)*100).toFixed(1)}%</b></div>
-      <div><span>最大回撤</span><b class="neg">${(mdd*100).toFixed(1)}%</b></div>
-      <div><span>止盈 / 止損 / 到期</span><b>${cnt("止盈")} / ${cnt("止損")} / ${cnt("到期")}</b></div>
-    </div>
-    <div class="scroll"><table><thead><tr><th>幣</th><th>進場時間</th><th>暴漲</th><th>進場</th><th>出場</th><th>結果</th><th>盈虧</th></tr></thead><tbody>
-    ${trades.slice().reverse().map(t=>`<tr><td>${esc(t.sym.replace("USDT",""))}</td><td>${tw(t.t)}</td><td>+${t.pump|0}%</td><td>${f(t.entry)}</td><td>${f(t.exit)}</td><td>${t.why}</td><td class="${t.pnl>=0?"pos":"neg"}">${t.pnl>=0?"+":""}${t.pnl.toFixed(2)}%</td></tr>`).join("")}
-    </tbody></table></div>`;
-  }catch(e){prog(0,0,e.message==="451"?"幣安擋了這個網路（451）":"回測失敗："+e.message)}
-  busy=false; $("btBtn").disabled=false;
-}
-
+// ---------- 設定 ----------
 function buildForm(){
-  $("form").innerHTML=Object.keys(LABELS).map(k=>`<label>${LABELS[k]}<input id="f_${k}" ${k.startsWith("tg_")?'type="text" autocomplete="off"':'type="number" step="any" inputmode="decimal"'} value="${esc(C[k])}"></label>`).join("");
+  $("form").innerHTML=Object.keys(LABELS).map(k=>k.startsWith("_")?`<h3>${LABELS[k]}</h3>`:
+    `<label>${LABELS[k]}<input id="f_${k}" ${k.startsWith("tg_")?'type="text" autocomplete="off"':'type="number" step="any" inputmode="decimal"'} value="${esc(C[k])}"></label>`).join("");
 }
-$("saveBtn").onclick=()=>{
-  Object.keys(LABELS).forEach(k=>{const v=$("f_"+k).value.trim();C[k]=k.startsWith("tg_")?v:(v===""?DEF[k]:+v)});
-  try{localStorage.setItem("pss_cfg",JSON.stringify(C))}catch(e){}
-  $("setMsg").textContent="已儲存，下次掃描生效"; if(hits.length) render();
-};
+function save(){
+  Object.keys(LABELS).filter(k=>!k.startsWith("_")).forEach(k=>{const v=$("f_"+k).value.trim();C[k]=k.startsWith("tg_")?v:(v===""||isNaN(+v)?DEF[k]:+v)});
+  ls.set("pss_cfg",C); $("setMsg").textContent=statsOK()?"已儲存":"已儲存。策略條件有改，請重跑回測。";
+  renderStats(); renderOpps();
+}
+$("saveBtn").onclick=save;
 $("resetBtn").onclick=()=>{C={...DEF,tg_token:C.tg_token,tg_chat:C.tg_chat};buildForm();$("setMsg").textContent="已還原預設（還沒儲存）"};
-$("tgTest").onclick=()=>{$("saveBtn").onclick();tg("✅ 做空掃描 測試訊息");$("setMsg").textContent="已送出測試訊息，看 Telegram 有沒有收到"};
+$("tgTest").onclick=()=>{save();tg("✅ 合約機會掃描 測試訊息");$("setMsg").textContent="已送出測試訊息，看 Telegram 有沒有收到"};
 
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.dataset.act==="bt") backtest();
+  if(t.dataset.copy!=null){try{await navigator.clipboard.writeText(orderText(opps[+t.dataset.copy]));t.textContent="已複製 ✓"}catch(err){t.textContent="無法複製"}}
+});
 $("tabs").onclick=e=>{
   const b=e.target.closest("button"); if(!b) return;
-  tab=b.dataset.t;
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  $("list").style.display=(tab==="bt"||tab==="set")?"none":"grid";
-  $("bt").style.display=tab==="bt"?"block":"none";
-  $("set").style.display=tab==="set"?"block":"none";
-  if(tab!=="bt"&&tab!=="set") render();
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v_"+b.dataset.t));
+  if(b.dataset.t==="opp") renderOpps(); if(b.dataset.t==="watch") renderWatch();
 };
-$("scanBtn").onclick=()=>{
-  if("Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission()}catch(e){}}
-  scan();
-};
+$("scanBtn").onclick=()=>{if("Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission()}catch(e){}}scan()};
 $("btBtn").onclick=backtest;
 $("auto").onchange=e=>{clearInterval(timer);if(e.target.checked){scan();timer=setInterval(scan,300000)}};
-let rt; addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>hits.length&&render(),200)});
-buildForm();
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{renderOpps();renderWatch()},200)});
+buildForm(); renderStats();
+if(statsOK()) prog(0,0,`上次回測：${tw(ST.time)}，可以直接按「掃描機會」`);
 }
 </script>
 </body>
