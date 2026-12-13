@@ -355,12 +355,15 @@ async function backtest(){
     STRATS.forEach(st=>{const tr=trades[st.id].sort((a,b)=>b.t-a.t);res[st.id]={...summarize(tr,C),trades:tr.slice(0,40)}});
     ST={time:Date.now(),key:stratKey(),days:Math.round(lim/24),syms:syms.length,res};
     ls.set("pss_stats3",ST);
-    const on=STRATS.filter(s=>res[s.id].pass).length;
+    const on=STRATS.filter(s=>tier(res[s.id])).length;
     prog(1,1,`回測完成：${syms.length} 個合約，${on}/${STRATS.length} 個策略過關上線`);
     renderStats();
   }catch(e){prog(0,0,errMsg(e))}
   lock(false);
 }
+// 全面上線：獲利因子達標；只限賺過的幣：整體小賺（PF≥1），但只用在這招賺過的幣
+function tier(S){if(!S||!S.n)return null;if(S.pass)return "all";if(S.n>=C.pass_n&&S.avgR>0&&S.pf>=1)return "coin";return null}
+const coinGood=cs=>cs&&cs.n>=C.coin_min&&cs.R/cs.n>0;
 function statsOK(){return ST&&ST.key===stratKey()}
 function topCoins(r){
   const a=Object.entries(r.bySym||{}).filter(([,s])=>s.n>=C.coin_min).sort((x,y)=>y[1].R/y[1].n-x[1].R/x[1].n).slice(0,5);
@@ -373,7 +376,7 @@ function renderStats(){
   const stale=!statsOK();
   O.innerHTML=`<p class="sub" style="margin:0 0 10px">${tw(ST.time)} 用 ${ST.syms} 個合約、過去約 ${ST.days} 天的 1 小時 K 回測。「R」＝以止損距離為 1 單位，+1R 就是賺到你願意虧的那麼多。${stale?'<b class="neg">條件改過了，請重跑回測。</b>':""}</p>`+
   STRATS.map(st=>{const r=ST.res[st.id]||{n:0};return `<div class="panel">
-    <div class="top"><h2>${st.name}</h2><span class="badge ${r.pass?"on1":"off1"}">${r.pass?"已上線":"未過關・不出訊號"}</span></div>
+    <div class="top"><h2>${st.name}</h2><span class="badge ${tier(r)?"on1":"off1"}">${tier(r)==="all"?"已上線":tier(r)==="coin"?"上線・只用在賺過的幣":"未過關・不出訊號"}</span></div>
     <p>${esc(st.desc(C))}</p>
     ${r.n?`<div class="kpi">
       <div><span>交易數</span><b>${r.n}</b></div>
@@ -398,7 +401,7 @@ async function scan(){
   try{
     prog(0,0,"讀取合約清單…");
     const {syms,qv,chg,fund}=await universe();
-    const live=STRATS.filter(s=>ST.res[s.id].pass), o=[], w=[], lim=[];
+    const live=STRATS.filter(s=>tier(ST.res[s.id])), o=[], w=[], lim=[];
     const D={trig:0,coinBad:0,ran:0,hit:0,fight:0};
     const T1=STRATS.find(s=>s.id==="T1"),T2=STRATS.find(s=>s.id==="T2");
     await pool(syms,6,async s=>{
@@ -415,7 +418,7 @@ async function scan(){
         for(let back=0;back<(st.id==="S1"?1:6);back++){
           const sg=st.sig(bars,I,n-back,C); if(!sg) continue;
           D.trig++;
-          if(cs&&cs.n>=C.coin_min&&cs.R/cs.n<=0){D.coinBad++;break}
+          if((cs&&cs.n>=C.coin_min&&cs.R/cs.n<=0)||(tier(S)==="coin"&&!coinGood(cs))){D.coinBad++;break}
           const j=n-1-back, sc=bars[j].c, d=st.dir, a=I.atr[j]||I.atr[j0];
           const p0=sg.plan(sc); let hit=false;
           for(let k=j+1;k<n;k++){const b=bars[k];if(d>0?(b.l<=p0.sl||b.h>=p0.tp):(b.h>=p0.sl||b.l<=p0.tp)){hit=true;break}}
@@ -434,9 +437,9 @@ async function scan(){
       }
       // 沒有立即訊號：趨勢明確就給「掛單等回踩」
       for(const st of [T1,T2]){
-        if(!st||!ST.res[st.id].pass) continue;
+        if(!st||!tier(ST.res[st.id])) continue;
         const S=ST.res[st.id], cs=S.bySym[s], d=st.dir, e20=I.e20[j0], e50=I.e50[j0], e200=I.e200[j0], a=I.atr[j0];
-        if(cs&&cs.n>=C.coin_min&&cs.R/cs.n<=0) continue;
+        if((cs&&cs.n>=C.coin_min&&cs.R/cs.n<=0)||(tier(S)==="coin"&&!coinGood(cs))) continue;
         const trend=d>0?(e20>e50&&e50>e200&&e50>I.e50[j0-10]):(e20<e50&&e50<e200&&e50<I.e50[j0-10]);
         if(!trend||!a) continue;
         const ext=d*(px-e20)/a; if(ext<0.3||ext>3) continue; // 太近直接看立即訊號，太遠不追
@@ -516,10 +519,10 @@ function draw(cv,bars,lines){
 function renderOpps(){
   const L=$("oppList");
   if(!statsOK()){L.innerHTML='<div class="empty">策略還沒回測，先跑一次才知道哪些策略能用<br><button data-act="bt">跑回測</button></div>';return}
-  const live=STRATS.filter(s=>ST.res[s.id].pass);
+  const live=STRATS.filter(s=>tier(ST.res[s.id]));
   if(!live.length){L.innerHTML='<div class="empty">目前沒有任何策略回測過關，所以不出訊號。<br>這代表照這些規則做，過去是虧錢的。可以到「設定」調條件後重跑回測。</div>';return}
   const D=lastDiag;
-  const diag=D?`<div class="hist" style="margin-top:0">這次掃描：最近 6 小時出現 ${D.trig} 個訊號；${D.coinBad} 個因為「這招在這個幣過去是虧的」被擋、${D.hit} 個已經碰到止損/止盈、${D.ran} 個價格已經跑掉超過 1 個 ATR（追進去風險大）、${D.fight} 個幣多空訊號打架。</div>`:"";
+  const diag=D?`<div class="hist" style="margin-top:0">這次掃描：最近 6 小時出現 ${D.trig} 個訊號；${D.coinBad} 個因為「這招在這個幣過去虧錢或沒賺過」被擋、${D.hit} 個已經碰到止損/止盈、${D.ran} 個價格已經跑掉超過 1 個 ATR（追進去風險大）、${D.fight} 個幣多空訊號打架。</div>`:"";
   const sec=(t,arr,k)=>arr.length?`<h2 style="font-size:17px;margin:6px 0 0">${t}</h2>`+arr.map((r,i)=>oppCard(r,i)).join(""):"";
   if(!opps.length&&!limits.length){L.innerHTML=`<div class="empty">現在沒有可以進場的機會，也沒有明確趨勢可以掛單。<br>上線中：${live.map(s=>s.name).join("、")}</div>`+diag;return}
   L.innerHTML=sec("現在可進場",opps)+sec("掛單等回踩（限價單，沒成交就不算）",limits)+(opps.length?"":diag);
