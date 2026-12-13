@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暴漲整理做空掃描</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1420;--card:#172131;--line:#26344a;--ink:#e8eef7;--mute:#8a9ab3;--red:#f6465d;--green:#2ebd85;--yel:#f0b90b;--blue:#4fb3e8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:40px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(180deg,#1b2638,#0e1420);padding:18px 0 14px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:24px;line-height:1.15}
+.sub{color:var(--mute);font-size:13px;margin-top:4px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+#scanBtn{background:var(--red);font-weight:700;flex:1 1 140px}
+#autoLbl{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
+#autoLbl input{width:20px;height:20px}
+.prog{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--yel);transition:width .2s}
+#status{font-size:13px;color:var(--mute);margin-top:6px;min-height:20px}
+nav{display:flex;gap:6px;margin:14px 0 4px;overflow-x:auto}
+nav button{flex:none;min-height:38px;font-size:14px;background:transparent;border:1px solid var(--line)}
+nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <h1>暴漲整理 做空掃描</h1>
+  <div class="sub">幣安 U 本位永續｜找「短時間暴漲 → 高檔整理」的幣｜只讀公開行情，不下單</div>
+  <div class="bar">
+    <button id="scanBtn">開始掃描</button>
+    <label id="autoLbl"><input type="checkbox" id="auto"> 每 5 分鐘自動掃</label>
+  </div>
+  <div class="prog"><i id="progBar"></i></div>
+  <div id="status">按「開始掃描」，約 1 分鐘掃完全部合約</div>
+  <nav id="tabs">
+    <button data-t="all" class="on">全部</button>
+    <button data-t="BREAK">🔴 跌破</button>
+    <button data-t="WATCH">🟡 整理中</button>
+    <button data-t="bt">回測</button>
+    <button data-t="set">設定</button>
+  </nav>
+</div></header>
+
+<style>
+#list{display:grid;gap:12px;margin-top:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.c.BREAK{border-color:#6b2633}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sym{font-size:20px;font-weight:700}
+.sym a{color:inherit;text-decoration:none}
+.tag{font-size:12px;padding:3px 9px;border-radius:20px;font-weight:700}
+.tag.BREAK{background:var(--red);color:#fff}.tag.WATCH{background:var(--yel);color:#111}
+.px{font-size:14px;color:var(--mute)}
+.px b{color:var(--ink);font-size:17px}
+canvas{width:100%;height:110px;display:block;margin:10px 0 6px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 12px;font-size:13px}
+.g div span{display:block;color:var(--mute);font-size:12px}
+.g div b{font-weight:600}
+.plan{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.plan .sl{color:var(--red)}.plan .tp{color:var(--green)}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.note{font-size:12px;color:var(--mute);margin-top:14px}
+</style>
+<div class="wrap">
+  <div id="list"><div class="empty">還沒掃描</div></div>
+</div>
+
+<style>
+#bt,#set{display:none;margin-top:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.panel h2{margin:0 0 8px;font-size:18px}
+.panel p{margin:0 0 10px;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row select{min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);padding:0 10px}
+#btBtn{background:var(--blue);color:#06121f;font-weight:700}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--bg);border-radius:10px;padding:10px}
+.kpi span{display:block;font-size:12px;color:var(--mute)}
+.kpi b{font-size:22px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.form label{font-size:13px;color:var(--mute)}
+.form input{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+</style>
+<div class="wrap">
+  <div id="bt"><div class="panel">
+    <h2>回測</h2>
+    <p>用過去約 60 天（1500 根 1 小時 K）的資料，模擬照這個規則做空的結果。訊號出現後下一根開盤進場，不偷看未來；同一根 K 同時碰到止損和止盈，一律當作止損。全部合約約需 3～5 分鐘。</p>
+    <div class="row">
+      <select id="btEntry">
+        <option value="BREAK">跌破整理才空</option>
+        <option value="WATCH">整理中就空</option>
+      </select>
+      <button id="btBtn">開始回測</button>
+    </div>
+    <div id="btOut"></div>
+  </div></div>
+
+  <div id="set"><div class="panel">
+    <h2>設定</h2>
+    <p>改完按「儲存」，會記在這支手機的瀏覽器裡。</p>
+    <div class="form" id="form"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="saveBtn" style="background:var(--green);color:#04140d;font-weight:700">儲存</button>
+      <button id="resetBtn">還原預設</button>
+      <button id="tgTest">測試 Telegram</button>
+    </div>
+    <p id="setMsg"></p>
+  </div></div>
+
+  <p class="note">資料來源：幣安公開 API。訊號只是篩選條件，不保證會跌；妖幣常有軋空急拉，請一定設止損。非投資建議。</p>
+</div>
+
+<script id="core">
+const DEF={
+  lookback:120, pump_min:80, pump_max_bars:24, cons_min_bars:12, cons_max_age:96,
+  cons_range_max:25, retain_min:55, vol_ratio_max:50, min_qv:5,
+  stop_buffer:3, tp_pct:25, max_hold:72, fee:0.1,
+  tg_token:"", tg_chat:""
+};
+const LABELS={
+  pump_min:"暴漲幅度至少（%）", pump_max_bars:"暴漲要在幾小時內完成", cons_min_bars:"高點後至少整理幾小時",
+  cons_max_age:"高點距今最多幾小時", cons_range_max:"整理區最大寬度（%）", retain_min:"至少保留漲幅（%）",
+  vol_ratio_max:"量縮到暴漲時的幾 % 以下", min_qv:"24h 成交額至少（百萬 U）", lookback:"看最近幾根 K",
+  stop_buffer:"止損＝整理高點 +（%）", tp_pct:"止盈＝進場價 -（%）", max_hold:"最多持有幾小時",
+  fee:"一進一出手續費（%）", tg_token:"Telegram Bot Token（選填）", tg_chat:"Telegram Chat ID（選填）"
+};
+
+function detect(bars,end,C){
+  const w=bars.slice(Math.max(0,end-C.lookback),end), n=w.length;
+  if(n<C.cons_min_bars+24) return null;
+  const se=n-C.cons_min_bars;
+  let p=0; for(let i=1;i<se;i++) if(w[i].h>w[p].h) p=i;
+  if(n-1-p>C.cons_max_age) return null;
+  // 找「pump_max_bars 根內漲最多」的那一段：起漲低點 b → 噴到 q
+  let best=0,b=0,q=0;
+  for(let j=0;j<=p;j++){
+    let m=j; for(let i=Math.max(0,j-C.pump_max_bars);i<=j;i++) if(w[i].l<w[m].l) m=i;
+    const r=w[m].l>0?w[j].h/w[m].l:0;
+    if(r>best){best=r;b=m;q=j}
+  }
+  if(best-1<C.pump_min/100) return null;
+  const base=w[b].l, peak=w[p].h, pump=peak/base-1;
+  const last=w[n-1];
+  const retain=(last.c-base)/(peak-base);
+  if(retain<C.retain_min/100) return null;
+  // 整理區：最近 cons_min_bars 根；若最近 3 根內有一根收盤跌破它前面的整理區，就算跌破
+  let zh,zl,rng,brk=false,ok=false;
+  for(let k=0;k<3&&n-1-k-C.cons_min_bars>p;k++){
+    const zone=w.slice(n-1-k-C.cons_min_bars,n-1-k);
+    let h=-Infinity,l=Infinity; for(const x of zone){if(x.h>h)h=x.h;if(x.l<l)l=x.l}
+    const g=(h-l)/l;
+    if(g>C.cons_range_max/100) continue;
+    if(!ok){ok=true;zh=h;zl=l;rng=g}
+    if(w[n-1-k].c<l){brk=true;zh=h;zl=l;rng=g;break}
+  }
+  if(!ok) return null;
+  let pv=0; for(let i=b;i<=q;i++) pv+=w[i].v; pv/=(q-b+1);
+  let rv=0; for(const x of w.slice(-12)) rv+=x.v; rv/=12;
+  const vr=pv?rv/pv:9;
+  if(vr>C.vol_ratio_max/100) return null;
+  return {status:brk?"BREAK":"WATCH",pump,base,peak,peak_t:w[p].t,pump_bars:q-b,
+    age:n-1-p,z_hi:zh,z_lo:zl,range:rng,retain,vol_ratio:vr,close:last.c,
+    wStart:Math.max(0,end-C.lookback),pIdx:p,bIdx:b};
+}
+
+function simulate(bars,i,entry,stop,tp,C){
+  const end=Math.min(bars.length,i+C.max_hold);
+  for(let k=i;k<end;k++){
+    if(bars[k].h>=stop) return [k,stop,"止損"];
+    if(bars[k].l<=tp) return [k,tp,"止盈"];
+  }
+  return [end-1,bars[end-1].c,"到期"];
+}
+
+function backtestSymbol(sym,bars,mode,C){
+  const out=[], used=new Set(); let i=C.lookback;
+  while(i<bars.length-1){
+    const r=detect(bars,i,C);
+    if(r&&r.status===mode&&!used.has(r.peak_t)){
+      used.add(r.peak_t);
+      const entry=bars[i].o, stop=r.z_hi*(1+C.stop_buffer/100);
+      if(stop<=entry){i++;continue}
+      const tp=entry*(1-C.tp_pct/100);
+      const [k,px,why]=simulate(bars,i,entry,stop,tp,C);
+      out.push({sym,t:bars[i].t,entry,exit:px,why,pnl:((entry-px)/entry-C.fee/100)*100,pump:r.pump*100});
+      i=k+1;
+    } else i++;
+  }
+  return out;
+}
+</script>
+
+<script>
+{
+const API="https://fapi.binance.com";
+let C=load(), hits=[], tab="all", busy=false, timer=null, sent={};
+try{sent=JSON.parse(localStorage.getItem("pss_sent")||"{}")}catch(e){}
+
+function load(){try{return {...DEF,...JSON.parse(localStorage.getItem("pss_cfg")||"{}")}}catch(e){return {...DEF}}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const f=x=>{const a=Math.abs(x);return a>=100?x.toFixed(2):a>=1?x.toFixed(4):x.toPrecision(4)};
+const tw=ms=>new Date(ms).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function get(path){
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch(API+path);
+      if(r.status===451) throw new Error("451");
+      if(r.status===429||r.status===418){await sleep(30000*(i+1));continue}
+      if(r.ok) return await r.json();
+    }catch(e){ if(e.message==="451") throw e; }
+    await sleep(1000);
+  }
+  return null;
+}
+async function klines(s,limit){
+  const raw=await get(`/fapi/v1/klines?symbol=${s}&interval=1h&limit=${limit}`);
+  if(!raw) return [];
+  const now=Date.now();
+  return raw.filter(k=>k[6]<now).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[7]}));
+}
+async function pool(items,n,fn,onProg){
+  let idx=0,done=0;
+  await Promise.all(Array.from({length:n},async()=>{
+    while(idx<items.length){const it=items[idx++];await fn(it);done++;onProg(done,items.length)}
+  }));
+}
+function prog(d,t,msg){$("progBar").style.width=(t?d/t*100:0)+"%";$("status").textContent=msg}
+
+async function symbols(){
+  const [info,tick,prem]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr"),get("/fapi/v1/premiumIndex")]);
+  if(!info) throw new Error("連不到幣安");
+  const qv={},fund={};
+  (tick||[]).forEach(t=>qv[t.symbol]=+t.quoteVolume);
+  (prem||[]).forEach(p=>fund[p.symbol]=+(p.lastFundingRate||0));
+  const syms=info.symbols.filter(s=>s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT"&&s.status==="TRADING").map(s=>s.symbol);
+  return {syms,qv,fund};
+}
+
+async function scan(){
+  if(busy) return; busy=true; $("scanBtn").disabled=true;
+  try{
+    prog(0,0,"讀取合約清單…");
+    const {syms,qv,fund}=await symbols();
+    const list=syms.filter(s=>(qv[s]||0)>=C.min_qv*1e6);
+    const found=[];
+    await pool(list,6,async s=>{
+      const bars=await klines(s,C.lookback+2);
+      const r=detect(bars,bars.length,C);
+      if(r){r.symbol=s;r.funding=fund[s]||0;r.qv=qv[s]||0;r.bars=bars;found.push(r)}
+    },(d,t)=>prog(d,t,`掃描中 ${d}/${t}…`));
+    found.sort((a,b)=>(a.status==="BREAK"?0:1)-(b.status==="BREAK"?0:1)||b.pump-a.pump);
+    hits=found;
+    const nb=found.filter(x=>x.status==="BREAK").length;
+    prog(1,1,`${new Date().toLocaleTimeString("zh-TW",{hour12:false})} 掃完 ${list.length} 個合約：跌破 ${nb}、整理中 ${found.length-nb}`);
+    render(); notify(found);
+  }catch(e){
+    prog(0,0,e.message==="451"?"幣安擋了這個網路（451），請關 VPN 或換網路":"掃描失敗："+e.message);
+  }
+  busy=false; $("scanBtn").disabled=false;
+}
+
+function card(r,i){
+  const sl=r.z_hi*(1+C.stop_buffer/100), tp=r.close*(1-C.tp_pct/100);
+  const risk=(sl/r.close-1)*100;
+  return `<div class="c ${r.status}">
+  <div class="top"><div class="sym"><a href="https://www.binance.com/zh-TC/futures/${esc(r.symbol)}" target="_blank" rel="noopener">${esc(r.symbol.replace("USDT",""))}<small style="color:var(--mute);font-size:13px">/USDT</small></a></div>
+  <span class="tag ${r.status}">${r.status==="BREAK"?"跌破整理":"高檔整理中"}</span></div>
+  <div class="px">現價 <b>${f(r.close)}</b>　暴漲 <b style="color:var(--green)">+${r.pump*100|0}%</b>（${r.pump_bars} 小時內）</div>
+  <canvas data-i="${i}"></canvas>
+  <div class="g">
+    <div><span>起漲 → 高點</span><b>${f(r.base)} → ${f(r.peak)}</b></div>
+    <div><span>高點時間</span><b>${tw(r.peak_t)}（${r.age}h 前）</b></div>
+    <div><span>整理區</span><b>${f(r.z_lo)} ~ ${f(r.z_hi)}</b></div>
+    <div><span>區間寬度</span><b>${(r.range*100).toFixed(0)}%</b></div>
+    <div><span>量縮到</span><b>${(r.vol_ratio*100).toFixed(0)}%</b></div>
+    <div><span>資金費率</span><b class="${r.funding<0?"neg":""}">${(r.funding*100).toFixed(4)}%</b></div>
+    <div><span>24h 成交額</span><b>${(r.qv/1e6).toFixed(1)}M U</b></div>
+    <div><span>保留漲幅</span><b>${(r.retain*100).toFixed(0)}%</b></div>
+  </div>
+  <div class="plan"><span class="sl">止損 ${f(sl)}（+${risk.toFixed(1)}%）</span><span class="tp">止盈 ${f(tp)}（-${C.tp_pct}%）</span></div>
+  </div>`;
+}
+
+function draw(cv,r){
+  const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const x=cv.getContext("2d"); x.scale(dpr,dpr);
+  const bs=r.bars.slice(-C.lookback); if(!bs.length) return;
+  let hi=-Infinity,lo=Infinity; bs.forEach(b=>{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)});
+  const pad=4, Y=v=>pad+(hi-v)/(hi-lo||1)*(H-pad*2), bw=W/bs.length;
+  x.fillStyle="rgba(240,185,11,.13)";
+  x.fillRect(W-bw*(C.cons_min_bars+1),Y(r.z_hi),bw*C.cons_min_bars,Y(r.z_lo)-Y(r.z_hi));
+  bs.forEach((b,i)=>{
+    const up=b.c>=b.o; x.strokeStyle=x.fillStyle=up?"#2ebd85":"#f6465d";
+    const cx=i*bw+bw/2; x.beginPath(); x.moveTo(cx,Y(b.h)); x.lineTo(cx,Y(b.l)); x.lineWidth=1; x.stroke();
+    const t=Y(Math.max(b.o,b.c)), h=Math.max(1,Math.abs(Y(b.o)-Y(b.c)));
+    x.fillRect(i*bw+bw*.15,t,Math.max(1,bw*.7),h);
+  });
+  x.setLineDash([4,3]); x.strokeStyle="#f6465d"; x.lineWidth=1;
+  const sl=Y(Math.min(hi,r.z_hi*(1+C.stop_buffer/100))); x.beginPath(); x.moveTo(0,sl); x.lineTo(W,sl); x.stroke();
+  x.setLineDash([]);
+}
+
+function render(){
+  const L=$("list");
+  const show=tab==="all"?hits:hits.filter(h=>h.status===tab);
+  if(!show.length){L.innerHTML=`<div class="empty">${hits.length?"這一類目前沒有":"目前沒有符合條件的幣，可以到「設定」放寬條件"}</div>`;return}
+  L.innerHTML=show.map((r,i)=>card(r,i)).join("");
+  L.querySelectorAll("canvas").forEach(cv=>draw(cv,show[+cv.dataset.i]));
+}
+
+function notify(found){
+  const fresh=found.filter(r=>sent[r.symbol+r.status]!==r.peak_t);
+  fresh.forEach(r=>sent[r.symbol+r.status]=r.peak_t);
+  try{localStorage.setItem("pss_sent",JSON.stringify(sent))}catch(e){}
+  if(!fresh.length) return;
+  if("Notification" in window&&Notification.permission==="granted"){
+    try{new Notification("做空掃描",{body:fresh.map(r=>(r.status==="BREAK"?"🔴 ":"🟡 ")+r.symbol).join("、")})}catch(e){}
+  }
+  fresh.forEach(r=>tg(`${r.status==="BREAK"?"🔴 跌破整理，可考慮空":"🟡 高檔整理中"}\n${r.symbol} 現價 ${f(r.close)}\n暴漲 +${r.pump*100|0}%（${r.pump_bars}h 內）\n整理區 ${f(r.z_lo)} ~ ${f(r.z_hi)}\n止損 ${f(r.z_hi*(1+C.stop_buffer/100))}｜止盈 ${f(r.close*(1-C.tp_pct/100))}`));
+}
+function tg(text){
+  if(!C.tg_token||!C.tg_chat) return;
+  fetch(`https://api.telegram.org/bot${encodeURIComponent(C.tg_token)}/sendMessage?chat_id=${encodeURIComponent(C.tg_chat)}&text=${encodeURIComponent(text)}`,{mode:"no-cors"}).catch(()=>{});
+}
+
+async function backtest(){
+  if(busy) return; busy=true; $("btBtn").disabled=true;
+  const mode=$("btEntry").value, out=$("btOut");
+  try{
+    out.innerHTML="";
+    const {syms}=await symbols();
+    let trades=[];
+    await pool(syms,3,async s=>{
+      const bars=await klines(s,1500); await sleep(150);
+      trades=trades.concat(backtestSymbol(s,bars,mode,C));
+    },(d,t)=>prog(d,t,`回測中 ${d}/${t}…`));
+    trades.sort((a,b)=>a.t-b.t);
+    prog(1,1,`回測完成：${syms.length} 個合約`);
+    if(!trades.length){out.innerHTML='<p>這段期間沒有任何訊號，可以放寬條件再試。</p>';return}
+    const wins=trades.filter(t=>t.pnl>0).length, avg=trades.reduce((a,t)=>a+t.pnl,0)/trades.length;
+    let eq=1,pk=1,mdd=0; trades.forEach(t=>{eq*=1+0.1*t.pnl/100;pk=Math.max(pk,eq);mdd=Math.max(mdd,1-eq/pk)});
+    const cnt=w=>trades.filter(t=>t.why===w).length;
+    out.innerHTML=`<div class="kpi">
+      <div><span>交易數</span><b>${trades.length}</b></div>
+      <div><span>勝率</span><b>${(wins/trades.length*100).toFixed(1)}%</b></div>
+      <div><span>平均每筆</span><b class="${avg>=0?"pos":"neg"}">${avg>=0?"+":""}${avg.toFixed(2)}%</b></div>
+      <div><span>每筆 10% 資金 1x 總報酬</span><b class="${eq>=1?"pos":"neg"}">${((eq-1)*100).toFixed(1)}%</b></div>
+      <div><span>最大回撤</span><b class="neg">${(mdd*100).toFixed(1)}%</b></div>
+      <div><span>止盈 / 止損 / 到期</span><b>${cnt("止盈")} / ${cnt("止損")} / ${cnt("到期")}</b></div>
+    </div>
+    <div class="scroll"><table><thead><tr><th>幣</th><th>進場時間</th><th>暴漲</th><th>進場</th><th>出場</th><th>結果</th><th>盈虧</th></tr></thead><tbody>
+    ${trades.slice().reverse().map(t=>`<tr><td>${esc(t.sym.replace("USDT",""))}</td><td>${tw(t.t)}</td><td>+${t.pump|0}%</td><td>${f(t.entry)}</td><td>${f(t.exit)}</td><td>${t.why}</td><td class="${t.pnl>=0?"pos":"neg"}">${t.pnl>=0?"+":""}${t.pnl.toFixed(2)}%</td></tr>`).join("")}
+    </tbody></table></div>`;
+  }catch(e){prog(0,0,e.message==="451"?"幣安擋了這個網路（451）":"回測失敗："+e.message)}
+  busy=false; $("btBtn").disabled=false;
+}
+
+function buildForm(){
+  $("form").innerHTML=Object.keys(LABELS).map(k=>`<label>${LABELS[k]}<input id="f_${k}" ${k.startsWith("tg_")?'type="text" autocomplete="off"':'type="number" step="any" inputmode="decimal"'} value="${esc(C[k])}"></label>`).join("");
+}
+$("saveBtn").onclick=()=>{
+  Object.keys(LABELS).forEach(k=>{const v=$("f_"+k).value.trim();C[k]=k.startsWith("tg_")?v:(v===""?DEF[k]:+v)});
+  try{localStorage.setItem("pss_cfg",JSON.stringify(C))}catch(e){}
+  $("setMsg").textContent="已儲存，下次掃描生效"; if(hits.length) render();
+};
+$("resetBtn").onclick=()=>{C={...DEF,tg_token:C.tg_token,tg_chat:C.tg_chat};buildForm();$("setMsg").textContent="已還原預設（還沒儲存）"};
+$("tgTest").onclick=()=>{$("saveBtn").onclick();tg("✅ 做空掃描 測試訊息");$("setMsg").textContent="已送出測試訊息，看 Telegram 有沒有收到"};
+
+$("tabs").onclick=e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  tab=b.dataset.t;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  $("list").style.display=(tab==="bt"||tab==="set")?"none":"grid";
+  $("bt").style.display=tab==="bt"?"block":"none";
+  $("set").style.display=tab==="set"?"block":"none";
+  if(tab!=="bt"&&tab!=="set") render();
+};
+$("scanBtn").onclick=()=>{
+  if("Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission()}catch(e){}}
+  scan();
+};
+$("btBtn").onclick=backtest;
+$("auto").onchange=e=>{clearInterval(timer);if(e.target.checked){scan();timer=setInterval(scan,300000)}};
+let rt; addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>hits.length&&render(),200)});
+buildForm();
+}
+</script>
+</body>
+</html>
